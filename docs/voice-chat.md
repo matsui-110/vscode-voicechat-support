@@ -262,7 +262,7 @@ Irodori-TTS v5 は日本語向けで、英字の読みが安定しない(モデ�
 
 ### 作り方
 
-`powershell -File installer\build.ps1` で `dist\vscalude-voice-<yyyyMMdd-HHmm>.zip` ができる(版は `_files\setup\version.txt` と同じ値)。既定の出力のときは、作った後に `dist\` の古い `vscalude-voice*.zip` を消し、最新の1つだけを残す。`-Output` を指定したときは `dist\` を掃除しない。入るのは許可リストのファイルだけ。
+`powershell -File installer\build.ps1 -Version 0.0.1` で `dist\vscalude-voice-0.0.1.zip` ができる(版は `_files\setup\version.txt` と同じ値で、Git のリリースタグ `v0.0.1` とそろえる)。版は、`-Version`(先頭の `v` は取る)、HEAD に付いた `v` 始まりのタグ、どちらもなければ `dev-yyyyMMdd-HHmm`(開発中の試し作り)の順で決める。`0.0.1` 形式(後ろに `-rc.1` などは付けられる)か `dev-日時` に合わなければ止まる。既定の出力のときは、作った後に `dist\` の古い `vscalude-voice*.zip` を消し、最新の1つだけを残す。`-Output` を指定したときは `dist\` を掃除しない。入るのは許可リストのファイルだけ。
 
 zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf` `install.cmd` `uninstall.cmd` `README.md`)と、中身をまとめた `_files\` の5つだけ。`_files\payload\`(下の `voice/` と `tts-server/voices/`)と `_files\setup\`(インストーラー一式と `version.txt`)に入る。導入先の配置(`setup\`、`uninstall.cmd`)は今までどおりで、`uninstall.cmd` は `_files\setup\uninstall.ps1` があればそれ、なければ `setup\uninstall.ps1` を呼ぶ(zip の最上位と導入先の両方で使うため)。
 

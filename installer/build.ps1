@@ -1,11 +1,30 @@
 ﻿# 配布用の zip(dist\vscalude-voice-<版>.zip)を作る。PowerShell 5.1 で動く。
 # 入れるものは下の許可リストだけ。ログ・状態ファイル・モデル・.venv・hf・cache・個人用の設定は入らない。
 [CmdletBinding()]
-param([string]$Output)
+param([string]$Output, [string]$Version)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
-$version = (Get-Date).ToString('yyyyMMdd-HHmm')   # zip の名前と setup\version.txt で同じ値にする
+# 版は、-Version、HEAD に付いた v* のタグ、dev-日時 の順で決める。zip の名前と setup\version.txt で同じ値にする
+$ver = $null
+if ($Version) {
+    $ver = $Version -replace '^v', ''
+} else {
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if ($git) {
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'   # リポジトリでないときの stderr で止まらないように
+        try {
+            $tag = & $git.Source -C $repo describe --tags --exact-match HEAD 2>$null
+            if ($LASTEXITCODE -eq 0 -and "$tag" -match '^v') { $ver = ("$tag").Trim() -replace '^v', '' }
+        } catch { } finally { $ErrorActionPreference = $prev }
+    }
+}
+if (-not $ver) { $ver = 'dev-' + (Get-Date).ToString('yyyyMMdd-HHmm') }
+if ($ver -notmatch '^\d+\.\d+\.\d+([-+.][0-9A-Za-z.-]+)?$' -and $ver -notmatch '^dev-\d{8}-\d{4}$') {
+    throw "版の形式が正しくありません: $ver (例: 0.0.1)"
+}
+$version = $ver   # 以降は小文字の $version を使う(PowerShell は大文字小文字を区別しないので、-Version の値と同じ変数)
 $defaultOutput = -not $Output
 if ($defaultOutput) { $Output = Join-Path $repo "dist\vscalude-voice-$version.zip" }
 $stage = Join-Path ([IO.Path]::GetTempPath()) ('vscalude-voice-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))

@@ -39,7 +39,7 @@ VS Code の Claude Code(と Copilot Chat)に声で話しかけ、返答を読み
 利用者として入れるときは、`installer/build.ps1` で作った zip を展開し、`install.cmd` を実行する。手順は zip に入っている「導入と使い方ガイド.pdf」、補足は [installer/README.md](installer/README.md) にある。
 
 ```powershell
-powershell -File installer\build.ps1   # dist\vscalude-voice-<日時>.zip ができる
+powershell -File installer\build.ps1 -Version 0.0.1   # dist\vscalude-voice-0.0.1.zip ができる
 ```
 
 管理プロセスを止めるときは、`voice/start.py --stop` を実行する。
