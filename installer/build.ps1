@@ -32,6 +32,7 @@ $stage = Join-Path ([IO.Path]::GetTempPath()) ('vscode-voice-chat-build-' + [gui
 # 配布物の中の場所 = リポジトリの中の場所
 $allow = [ordered]@{}
 # readings.json(自分用の辞書)は入れない。install.ps1 が、なければ空で作る
+# install.ps1 は payload\voice の全ファイル(config.json を除く)を導入先へコピーする。導入先に届けるファイルはこのリストだけで決まる
 foreach ($f in 'common.py', 'clipboard.py', 'listen.py', 'wake.py', 'speak.py', 'start.py', 'copilot_hook.py', 'settings_app.py', 'settings.html', 'readings-default.json') {
     $allow["_files/payload/voice/$f"] = Join-Path $repo "voice\$f"
 }

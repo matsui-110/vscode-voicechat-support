@@ -266,7 +266,7 @@ Irodori-TTS v5 は日本語向けで、英字の読みが安定しない(モデ�
 
 zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf` `install.cmd` `uninstall.cmd` `README.md`)と、中身をまとめた `_files\` の5つだけ。`_files\payload\`(下の `voice/` と `tts-server/voices/`)と `_files\setup\`(インストーラー一式と `version.txt`)に入る。導入先の配置(`setup\`、`uninstall.cmd`)は今までどおりで、`uninstall.cmd` は `_files\setup\uninstall.ps1` があればそれ、なければ `setup\uninstall.ps1` を呼ぶ(zip の最上位と導入先の両方で使うため)。
 
-- `voice/` の `common.py` `clipboard.py` `listen.py` `wake.py` `speak.py` `start.py` `copilot_hook.py` `settings_app.py` `settings.html` `readings-default.json`。`config.json` は `installer/config.default.json` を詰める(`voice/config.json` と項目名の集合が違うと、`build.ps1` は止まる)。開発元の個人用 `readings.json` は入れない
+- `voice/` の `common.py` `clipboard.py` `listen.py` `wake.py` `speak.py` `start.py` `copilot_hook.py` `settings_app.py` `settings.html` `readings-default.json`(`install.ps1` は、この中の `config.json` 以外を一覧なしですべて導入先へコピーする。0.0.2 までは `install.ps1` に別の一覧があり `wake.py` が漏れて、導入先で音声入力が起動しなかった。0.0.3 で直した)。`config.json` は `installer/config.default.json` を詰める(`voice/config.json` と項目名の集合が違うと、`build.ps1` は止まる)。開発元の個人用 `readings.json` は入れない
 - `tts-server/voices/` の `voices.json`、それが参照する wav 3本、`female_*.wav` 4本
 - `installer/` の `install.cmd` `uninstall.cmd` `README.md` `導入と使い方ガイド.pdf`(利用者向けガイド。バイナリなので個人情報の文字列検査の対象外。この4つは最上位)、`_files/setup/` に `install.ps1` `uninstall.ps1` `userconfig.py` `hf_fetch.py` `requirements.txt` `version.txt`
 

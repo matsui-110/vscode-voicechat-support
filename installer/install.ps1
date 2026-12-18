@@ -297,8 +297,9 @@ try {
     $newConfig = $false
     New-Item -ItemType Directory -Force (Join-Path $InstallDir 'voice') | Out-Null
     if ($legacyDir) { Import-Legacy $legacyDir }
-    foreach ($f in 'common.py', 'clipboard.py', 'listen.py', 'speak.py', 'start.py', 'copilot_hook.py', 'settings_app.py', 'settings.html', 'readings-default.json') {
-        Copy-Item -Force (Join-Path $Payload "voice\$f") (Join-Path $InstallDir "voice\$f")   # 標準の辞書も毎回上書きする
+    # 同梱するファイルは build.ps1 の許可リストだけで決める。ここに一覧を持つと、足し忘れで導入先に届かなくなる(wake.py で起きた)
+    foreach ($f in Get-ChildItem (Join-Path $Payload 'voice') -File | Where-Object { $_.Name -ne 'config.json' }) {
+        Copy-Item -Force $f.FullName (Join-Path $InstallDir "voice\$($f.Name)")   # 標準の辞書も毎回上書きする
     }
     # 利用者が直す設定は、あれば上書きしない
     $newConfig = Copy-IfMissing (Join-Path $Payload 'voice\config.json') (Join-Path $InstallDir 'voice\config.json')
