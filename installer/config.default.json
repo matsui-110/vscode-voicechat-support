@@ -2,7 +2,7 @@
   "speak": true,
   "speakProgress": false,
   "ttsUrl": "http://127.0.0.1:8088/v1/audio/speech",
-  "voice": "claude",
+  "voice": "default",
   "speed": 1.8,
   "volume": 0.3,
   "numSteps": 12,

@@ -1,5 +1,5 @@
 @echo off
-rem vscalude-voice uninstaller (double-click). The folder to delete must not be the current directory.
+rem vscode-voice-chat uninstaller (double-click). The folder to delete must not be the current directory.
 rem Used both at the top of the zip (_files\setup) and in the install folder (setup).
 chcp 65001 >nul
 cd /d "%TEMP%"

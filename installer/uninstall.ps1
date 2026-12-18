@@ -1,12 +1,14 @@
-﻿# vscalude-voice のアンインストーラー。uninstall.cmd から呼ばれる(PowerShell 5.1 で動く)。
+﻿# vscode-voice-chat のアンインストーラー(旧名 vscalude-voice の導入先も消せる)。uninstall.cmd から呼ばれる(PowerShell 5.1 で動く)。
 # 管理プロセスの停止、フックとキー割り当ての削除、導入先の削除を行う。
 [CmdletBinding()]
 param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'vscalude-voice'),
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA 'vscode-voice-chat'),
     # 試験用: ユーザー設定の場所を差し替える
     [string]$SettingsPath = (Join-Path $env:USERPROFILE '.claude\settings.json'),
     [string]$KeybindingsPath = (Join-Path $env:APPDATA 'Code\User\keybindings.json'),
-    [string]$CopilotHooksPath = (Join-Path $env:USERPROFILE '.copilot\hooks\vscalude-voice.json'),
+    [string]$CopilotHooksPath = (Join-Path $env:USERPROFILE '.copilot\hooks\vscode-voice-chat.json'),
+    # 試験用: 旧名の既定の導入先(-InstallDir を指定せず、新しい名前の導入先がないときに、ここを対象にする)
+    [string]$LegacyDefaultDir = (Join-Path $env:LOCALAPPDATA 'vscalude-voice'),
     # 試験用: 設定画面のショートカットがある場所を差し替える
     [string]$StartMenuDir = [Environment]::GetFolderPath('Programs'),
     [switch]$Relaunched
@@ -29,20 +31,31 @@ try {
     Set-Location $env:TEMP
     [IO.Directory]::SetCurrentDirectory($env:TEMP)
     $InstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd('\')
-    $marker = Join-Path $InstallDir '.vscalude-voice-install.json'
-
-    # 目印のないフォルダは消さない(-InstallDir に無関係なフォルダを渡されたときの保険)
-    $info = $null
-    if (Test-Path -LiteralPath $marker) { try { $info = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json } catch {} }
-    if (-not $info -or $info.name -ne 'vscalude-voice' -or ([IO.Path]::GetFullPath($info.installDir).TrimEnd('\') -ne $InstallDir)) {
-        throw "ここは vscalude-voice の導入先ではないので、何も消しません: $InstallDir`n  (インストーラーが置く .vscalude-voice-install.json がありません)"
+    # 旧名(vscalude-voice)で入れたものも対象にする。-InstallDir を指定せず、新しい名前の導入先がなければ、旧名の既定の場所を使う
+    $legacyDefault = [IO.Path]::GetFullPath($LegacyDefaultDir).TrimEnd('\')
+    if (-not $PSBoundParameters.ContainsKey('InstallDir') -and -not (Test-Path -LiteralPath (Join-Path $InstallDir '.vscode-voice-chat-install.json')) `
+            -and (Test-Path -LiteralPath (Join-Path $legacyDefault '.vscalude-voice-install.json'))) {
+        $InstallDir = $legacyDefault
+    }
+    $marker = $null
+    foreach ($pair in @(@('.vscode-voice-chat-install.json', 'vscode-voice-chat'), @('.vscalude-voice-install.json', 'vscalude-voice'))) {
+        $m = Join-Path $InstallDir $pair[0]
+        if (-not (Test-Path -LiteralPath $m)) { continue }
+        $info = $null
+        try { $info = Get-Content -LiteralPath $m -Raw | ConvertFrom-Json } catch {}
+        # 目印の名前と場所が合うものだけ(-InstallDir に無関係なフォルダを渡されたときの保険)
+        if ($info -and $info.name -eq $pair[1] -and ([IO.Path]::GetFullPath($info.installDir).TrimEnd('\') -eq $InstallDir)) { $marker = $m; break }
+    }
+    $markerNames = @('.vscode-voice-chat-install.json', '.vscalude-voice-install.json')
+    if (-not $marker) {
+        throw "ここは vscode-voice-chat(旧名 vscalude-voice を含む)の導入先ではないので、何も消しません: $InstallDir`n  (インストーラーが置く .vscode-voice-chat-install.json がありません)"
     }
     Say "導入先: $InstallDir"
 
     # 導入先の中から動いているときは、自分自身を消せるよう、一時フォルダの複製から再実行する
     $here = $PSScriptRoot.TrimEnd('\')
     if (-not $Relaunched -and $here.StartsWith($InstallDir, [StringComparison]::OrdinalIgnoreCase)) {
-        $tmp = Join-Path $env:TEMP ('vscalude-voice-uninstall-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+        $tmp = Join-Path $env:TEMP ('vscode-voice-chat-uninstall-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
         New-Item -ItemType Directory $tmp | Out-Null
         Copy-Item -Force (Join-Path $here '*') $tmp
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $tmp 'uninstall.ps1') -InstallDir $InstallDir `
@@ -82,6 +95,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "$SettingsPath を書き換えられませんでした。直してからもう一度実行してください(導入先はまだ消していません)。" }
     & $py $uc copilot-remove --file $CopilotHooksPath --install-dir $InstallDir
     if ($LASTEXITCODE -ne 0) { throw "$CopilotHooksPath を消せませんでした。直してからもう一度実行してください(導入先はまだ消していません)。" }
+    # 旧名のフックのファイルが残っていれば、それも消す(音声チャットのフックだと確かめられたものだけ)
+    $legacyHook = Join-Path (Split-Path $CopilotHooksPath -Parent) 'vscalude-voice.json'
+    & $py $uc copilot-remove-legacy --file $legacyHook
+    if ($LASTEXITCODE -ne 0) { Say "注意: 旧名のフック $legacyHook を消せませんでした。手で消してください。" Yellow }
     & $py $uc key-remove --file $KeybindingsPath
     if ($LASTEXITCODE -ne 0) { Say "注意: キー割り当て(Ctrl+Alt+Shift+F12 と F11)は自動で消せませんでした。$KeybindingsPath から手で消してください。" Yellow }
 
@@ -98,15 +115,15 @@ try {
     }
 
     $Stage = '導入先の削除'
-    foreach ($item in @(Get-ChildItem -LiteralPath $InstallDir -Force | Where-Object { $_.Name -ne '.vscalude-voice-install.json' })) {
+    foreach ($item in @(Get-ChildItem -LiteralPath $InstallDir -Force | Where-Object { $markerNames -notcontains $_.Name })) {
         if ($item.PSIsContainer) { Remove-Tree $item.FullName }   # rd は、ファイルを渡すとエラーになる
         if (Test-Path -LiteralPath $item.FullName) { Remove-Item -LiteralPath $item.FullName -Force -ErrorAction SilentlyContinue }
     }
-    $left = @(Get-ChildItem -LiteralPath $InstallDir -Force | Where-Object { $_.Name -ne '.vscalude-voice-install.json' })
+    $left = @(Get-ChildItem -LiteralPath $InstallDir -Force | Where-Object { $markerNames -notcontains $_.Name })
     if ($left.Count -gt 0) {
         throw "消せないものが残りました(使用中の可能性があります。VS Code を閉じてからもう一度実行してください): $($left[0].FullName)"
     }
-    Remove-Item -LiteralPath $marker -Force
+    foreach ($n in $markerNames) { Remove-Item -LiteralPath (Join-Path $InstallDir $n) -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath $InstallDir -Force
     Say ''
     Say '削除しました。' Green

@@ -1,4 +1,4 @@
-# vscalude-voice(VS Code の Claude Code を、声で使う)
+# vscode-voice-chat(VS Code の Claude Code を、声で使う)
 
 VS Code の Claude Code に声で話しかけ、返答を読み上げてもらうための仕組みです。音声認識も読み上げも自分の PC の中で処理するので、音声は外部に送られません(モデルなどのダウンロードを除く)。
 
@@ -19,12 +19,13 @@ VS Code の Claude Code に声で話しかけ、返答を読み上げてもら�
 
 ## インストーラーが変えるもの
 
-- 導入先は `%LOCALAPPDATA%\vscalude-voice` です。変えるときは `install.cmd -InstallDir D:\voice` のように実行します。読み上げを入れないときは `install.cmd -NoTts` を付けます。
+- 導入先は `%LOCALAPPDATA%\vscode-voice-chat` です。変えるときは `install.cmd -InstallDir D:\voice` のように実行します。読み上げを入れないときは `install.cmd -NoTts` を付けます。
 - スタートメニューに「音声チャットの設定」(設定画面)を作ります。作れなかったときは警告だけ出して、導入は続けます。
 - 次の3つのユーザー設定に追記します。変更前に、同じ場所に日時付きのバックアップを作ります。
-    - `%USERPROFILE%\.claude\settings.json`: 音声チャットを起動し、返答を読み上げるための「フック」。ほかの設定には触れません。別の場所の vscalude-voice を指すフックがあるときは、二重に読み上げないよう置き換えます。
-    - `%USERPROFILE%\.copilot\hooks\vscalude-voice.json`: Copilot Chat 用のフック。Copilot Chat を使わなくても害はありません。
+    - `%USERPROFILE%\.claude\settings.json`: 音声チャットを起動し、返答を読み上げるための「フック」。ほかの設定には触れません。別の場所の(旧名 vscalude-voice を含む)音声チャットを指すフックがあるときは、二重に読み上げないよう置き換えます。
+    - `%USERPROFILE%\.copilot\hooks\vscode-voice-chat.json`: Copilot Chat 用のフック。Copilot Chat を使わなくても害はありません。
     - `%APPDATA%\Code\User\keybindings.json`: Ctrl+Alt+Shift+F12 と F11 の割り当て(Claude Code と Copilot Chat のチャット欄へカーソルを移すため)。すでに別の割り当てがあるキーには触りません。
+- 旧名 `vscalude-voice` で入れた環境があるとき(既定の場所 `%LOCALAPPDATA%\vscalude-voice`)は、新しい版を入れるときに移行します。旧版の管理プロセスを止め、設定(`voice\config.json`、`voice\readings.json`、`tts-server\voices` に足した声)を新しい導入先へ引き継ぎ、旧名のフック(Claude Code の `settings.json` と `.copilot\hooks\vscalude-voice.json`)とキー割り当てのコメントを新しい名前のものに置き換えます。旧版の導入先は、既定の場所にあり、このツールの導入先だと確かめられたときだけ、導入の最後に削除します(消したかどうかは画面に出ます)。ほかの場所に入れていた旧版は消しません(旧版の `uninstall.cmd` で消してください)。旧版の `voice` の設定値 `claude` は `default` に読み替えます。
 - 途中で失敗したら、もう一度 `install.cmd` を実行すると続きから進みます。インストーラー一式は導入先の `setup\` に残ります。
 
 ## 設定ファイル(補足)
@@ -51,7 +52,7 @@ VS Code の Claude Code に声で話しかけ、返答を読み上げてもら�
 
 読み方の辞書は2つのファイルです。`voice\readings-default.json` は標準の辞書で、更新のたびに上書きされます。`voice\readings.json` は自分用の辞書で、標準より優先され、更新しても上書きされません(`{ "Kubernetes": "クーバネティス", "Docker": "" }` のように書き、読みを空にすると標準のその項目を使いません)。
 
-声を足すときは、声の見本にする数秒〜十数秒の音声ファイルを、導入先の `tts-server\voices\` に置きます。ファイル名(半角の英数字と `_` `-`)が声のIDになり、設定画面を開き直すと一覧に出ます。
+声を足すときは、声の見本にする数秒〜十数秒の音声ファイルを、導入先の `tts-server\voices\` に置きます。ファイル名(半角の英数字と `_` `-`)が声のIDになり、設定画面を開き直すと一覧に出ます。**権利があり、本人の同意を得た声だけを使ってください。**(下の「ライセンスと出典」の利用上の制限も参照)
 
 ## ログ
 
@@ -63,22 +64,33 @@ VS Code の Claude Code に声で話しかけ、返答を読み上げてもら�
 
 ## 消し方
 
-導入先(または展開した zip)の `uninstall.cmd` をダブルクリックします。音声チャットを止め、インストーラーが足したフック・キー割り当て・スタートメニューの項目を消して、導入先を削除します。導入先を指定して入れたときは `uninstall.cmd -InstallDir D:\voice` のようにします。
+導入先(または展開した zip)の `uninstall.cmd` をダブルクリックします。旧名 `vscalude-voice` で入れたまま残っている環境(と旧名の Copilot フック)も、同じ `uninstall.cmd` で消せます(新しい名前の導入先がないときは、旧名の既定の場所が対象になります)。音声チャットを止め、インストーラーが足したフック・キー割り当て・スタートメニューの項目を消して、導入先を削除します。導入先を指定して入れたときは `uninstall.cmd -InstallDir D:\voice` のようにします。
 
 ## ライセンスと出典
 
-インストール時にダウンロードして使うものです。
+### このツール(自作部分)
+
+`voice/` と `installer/` は MIT ライセンスです(zip の直下の `LICENSE` を参照)。
+
+Anthropic、Microsoft、GitHub とは関係がありません。Claude は Anthropic の、Copilot は GitHub(Microsoft)の、Visual Studio Code は Microsoft の、それぞれ商標です。ここでは、対応する製品を説明するためにだけ名前を使っています。
+
+### インストール時にダウンロードして使うもの
 
 | 名前 | 用途 | ライセンスなど |
 |---|---|---|
 | Parakeet(`parakeet-tdt_ctc-0.6b-ja`、NVIDIA。sherpa-onnx 用に変換したもの) | 音声認識 | CC-BY-4.0。帰属表示が必要です: 「NVIDIA parakeet-tdt_ctc-0.6b-ja(CC-BY-4.0)を、k2-fsa/sherpa-onnx の ONNX 版で利用」 |
 | Irodori-TTS-Server(Aratako) | 読み上げサーバー | MIT |
-| Irodori-TTS v5(Aratako、量子化版) | 読み上げのモデル | MIT。ただし、モデルカードに、なりすましや誤情報を目的とした利用を禁じる倫理的な制限があります。守って使ってください |
-| Semantic-DACVAE-Japanese-32dim(Aratako) | 音声の符号化 | MIT |
-| silentcipher(Sony) | 音声の透かし(読み上げサーバーが使う) | コード(GitHub の SesameAILabs/silentcipher、Sony Research)は MIT。モデル(Hugging Face の sony/silentcipher)のライセンスは、モデルカードにも HF のメタデータにも記載が見つかりませんでした(未確認) |
+| Irodori-TTS v5(Aratako、量子化版) | 読み上げのモデル | MIT。ただし、利用上の倫理的な制限があります(下記)。学習データの出典は公開されていません |
+| Semantic-DACVAE-Japanese-32dim(Aratako) | 音声の符号化 | MIT と表示されていますが、Meta の `facebook/dacvae-watermarked` の重みを元にしています。元モデルは、Hugging Face の設定欄では apache-2.0、モデルカードの説明文では「SAM License」とあり、LICENSE へのリンクは切れています(下記) |
+| dacvae(facebookresearch/dacvae) | 音声の符号化(読み上げの環境に入るコード) | Apache-2.0 |
+| silentcipher(Sony) | 音声の透かし(読み上げサーバーが使う) | コード(GitHub の sony/silentcipher、Sony Research)は MIT。**モデル(重み。Hugging Face の sony/silentcipher)のライセンスは、GitHub にも HF にも書かれていません(未確認)。** 合成した音声だと見分けるための透かしを入れるのに使っています。インストーラーが自動で取得して使います。モデルがなくても読み上げは動きます(透かしは入りません) |
 | uv(Astral) | 導入先の Python と環境の管理 | MIT または Apache-2.0 |
 | MinGit(Git for Windows) | git がない PC だけ。導入先に置きます | GPL-2.0 など |
 | faster-whisper(の VAD)、sherpa-onnx、sounddevice、NumPy など | 音声入力 | それぞれの配布元のライセンス |
 | PyTorch など | 読み上げの実行 | それぞれの配布元のライセンス |
 
-同梱の声の見本(`tts-server\voices\claude_*.wav` と `female_*.wav`)は、合成音声です。
+### 利用上の制限(利用者も守ってください)
+
+- **SAM License(Semantic-DACVAE の元になった Meta のモデル):** 商用利用と配布は認められています。一方で、次の用途での利用を禁じています(SAM 3 の条文で確認)。軍事・戦争、核、諜報、銃や違法な武器、ITAR の対象となる活動、貿易規制の対象となる利用、リバースエンジニアリング。元モデルの LICENSE へのリンクは切れており、条文を直接は確かめられていません(`facebook/dacvae-watermarked` の表示と、同じ系統の SAM 3 の条文に基づきます)。
+- **Irodori-TTS v5:** 本人の明確な同意なしに、実在の人の声をまねること、人を欺く音声(ディープフェイクや誤情報)を作ることが禁じられています。
+- **声の見本:** 同梱の声の見本(`tts-server\voices\default_*.wav` と `female_*.wav`)は、実在の人の声を見本にせず、文章で声を指定して合成したものです。声を足すときは、権利があり、本人の同意を得た声だけを使ってください。

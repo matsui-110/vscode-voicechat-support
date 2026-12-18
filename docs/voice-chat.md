@@ -39,7 +39,7 @@ Copilot Chat にも話しかけられる。「コパイロット君、〇〇し�
 | `voice/config.json` | 設定。設定画面からも変えられる(開発元の画面操作で変わるので、配布の初期値は `installer/config.default.json`) |
 | `voice/voice.log` | エラーの記録(エラー時だけ作られる) |
 | `~/.claude/settings.json` | ユーザー設定。セッション開始時と発言の送信時に `start.py`、返答の完了時と発言の送信時に `speak.py` を呼ぶフック。ツールの実行前(`PreToolUse`)にも `speak.py` を呼ぶが、`speakProgress` が `false` なら何もせず終わる |
-| `~/.copilot/hooks/vscalude-voice.json` | Copilot Chat のフック。セッション開始時、発言の送信時、返答の完了時に `copilot_hook.py` を呼ぶ |
+| `~/.copilot/hooks/vscode-voice-chat.json` | Copilot Chat のフック(2026-12-18 までは `vscalude-voice.json`)。セッション開始時、発言の送信時、返答の完了時に `copilot_hook.py` を呼ぶ |
 | WSL の `/root/.claude/settings.json` | WSL 側のユーザー設定。上と同じフックを、`env` 経由で Windows の `pythonw.exe` に渡す(下の「WSL のフォルダでも使う」)。変更前は `settings.json.bak-voice` |
 
 ## 設定(`voice/config.json`)
@@ -51,7 +51,7 @@ Copilot Chat にも話しかけられる。「コパイロット君、〇〇し�
 | `speak` | `false` で読み上げを止める |
 | `speakProgress` | `true` で、作業の途中に書くメッセージも読み上げる(初期値 `false`)。読み上げ中は呼びかけを聞かないので、その分だけ呼びかけが通らない時間が増える |
 | `ttsUrl` | 読み上げサーバーの接続先 |
-| `voice` | 声のID。一覧は `http://127.0.0.1:8088/v1/audio/voices` |
+| `voice` | 声のID(標準は `default`。旧名 `claude` は `common.load_config` が `default` に読み替える)。一覧は `http://127.0.0.1:8088/v1/audio/voices` |
 | `speed` | 最終的な話す速さ。1.0 が標準。サーバーには1.5まで渡し、超えた分は声の高さを変えない時間伸縮で補う |
 | `volume` | 読み上げの音量。0〜1(省略時は1)。Windows 全体の音量は変えない |
 | `numSteps` | 合成のステップ数。上げると話し始めが遅くなる。項目を消すとサーバー側の既定(量子化版は40) |
@@ -262,7 +262,7 @@ Irodori-TTS v5 は日本語向けで、英字の読みが安定しない(モデ�
 
 ### 作り方
 
-`powershell -File installer\build.ps1 -Version 0.0.1` で `dist\vscalude-voice-0.0.1.zip` ができる(版は `_files\setup\version.txt` と同じ値で、Git のリリースタグ `v0.0.1` とそろえる)。版は、`-Version`(先頭の `v` は取る)、HEAD に付いた `v` 始まりのタグ、どちらもなければ `dev-yyyyMMdd-HHmm`(開発中の試し作り)の順で決める。`0.0.1` 形式(後ろに `-rc.1` などは付けられる)か `dev-日時` に合わなければ止まる。既定の出力のときは、作った後に `dist\` の古い `vscalude-voice*.zip` を消し、最新の1つだけを残す。`-Output` を指定したときは `dist\` を掃除しない。入るのは許可リストのファイルだけ。
+`powershell -File installer\build.ps1 -Version 0.0.1` で `dist\vscode-voice-chat-0.0.1.zip` ができる(2026-12-18 までの名前は `vscalude-voice`)(版は `_files\setup\version.txt` と同じ値で、Git のリリースタグ `v0.0.1` とそろえる)。版は、`-Version`(先頭の `v` は取る)、HEAD に付いた `v` 始まりのタグ、どちらもなければ `dev-yyyyMMdd-HHmm`(開発中の試し作り)の順で決める。`0.0.1` 形式(後ろに `-rc.1` などは付けられる)か `dev-日時` に合わなければ止まる。既定の出力のときは、作った後に `dist\` の古い `vscode-voice-chat*.zip` を消し、最新の1つだけを残す。`-Output` を指定したときは `dist\` を掃除しない。入るのは許可リストのファイルだけ。
 
 zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf` `install.cmd` `uninstall.cmd` `README.md`)と、中身をまとめた `_files\` の5つだけ。`_files\payload\`(下の `voice/` と `tts-server/voices/`)と `_files\setup\`(インストーラー一式と `version.txt`)に入る。導入先の配置(`setup\`、`uninstall.cmd`)は今までどおりで、`uninstall.cmd` は `_files\setup\uninstall.ps1` があればそれ、なければ `setup\uninstall.ps1` を呼ぶ(zip の最上位と導入先の両方で使うため)。
 
@@ -274,7 +274,7 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 
 ### 導入の流れ(`install.ps1`)
 
-導入先は `%LOCALAPPDATA%\vscalude-voice`(`-InstallDir` で変更)。管理者権限は不要。`-NoTts` か、NVIDIA の GPU がない(`nvidia-smi` がない、演算能力が7.0未満)ときは読み上げを入れず、`speak` を `false` にする。GPU のメモリが約7.5GB未満なら警告する。
+導入先は `%LOCALAPPDATA%\vscode-voice-chat`(`-InstallDir` で変更。2026-12-18 までは `vscalude-voice`。旧名からの移行は下の「公開に向けた名前とライセンスの整理」)。管理者権限は不要。`-NoTts` か、NVIDIA の GPU がない(`nvidia-smi` がない、演算能力が7.0未満)ときは読み上げを入れず、`speak` を `false` にする。GPU のメモリが約7.5GB未満なら警告する。
 
 1. プログラムの配置(動作中の管理プロセスは、導入先の `start.py --stop` で止めてから置き換える)
 2. uv 0.13.17(公式の zip。SHA256 を照合)
@@ -288,10 +288,10 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 - **再実行:** 段階ごとに `.install\<名前>.done` に完了の印(版やハッシュ)を置き、同じなら飛ばす。失敗したら続きから進む。`config.json` と自分用の `readings.json` は、あれば上書きしない(`readings.json` はなければ `{}` を作る)。標準の辞書 `readings-default.json`、`settings_app.py`、`settings.html` は毎回上書きするので、新しい標準の読みは更新で届く。旧版の利用者の `readings.json` には標準の約150件の写しが残っているが、同じ内容なので結果は変わらず、設定画面でも自分用として出さない(旧版の写しと同じ表記で値が違うものだけが、自分用の上書きとして出る。移行処理は作っていない)。設定画面のショートカット(スタートメニューの「音声チャットの設定」)は、毎回作り直す。作れなくても導入は失敗にしない。`-StartMenuDir` で場所を差し替えられる(試験用)。
 - **ユーザー設定の追記:** `userconfig.py`(標準ライブラリのみ)が、変更前に日時付きのバックアップを作って行う。
   - `~/.claude/settings.json`: 3種類のフック(今のPCと同じ内容)を足す。他の設定には触れない。別の場所の vscalude-voice を指すフックは、二重に読み上げないよう置き換えて表示する。再実行しても重複しない。JSON が壊れていれば、何も書かずに止まる。
-  - `~/.copilot/hooks/vscalude-voice.json`: Copilot Chat のフックを、導入先のパスで作る(専用のファイル)。アンインストールは、その導入先を指すときだけ消す。書けなくても警告だけで、導入は続ける。
+  - `~/.copilot/hooks/vscode-voice-chat.json`: Copilot Chat のフックを、導入先のパスで作る(専用のファイル)。アンインストールは、その導入先を指すときだけ消す。書けなくても警告だけで、導入は続ける。
   - `keybindings.json`: Ctrl+Alt+Shift+F12 と F11(Copilot Chat 用)。足りない方だけを足す。コメントや末尾のカンマがあっても、元の文章を保ったまま追記する。すでに割り当てがあれば触らない。解釈できなければ、書かずに手で足す内容を表示する。目印のコメントを付けるので、アンインストールは自分が足したものだけを消す。
 - **アンインストール:** スタートメニューの「音声チャットの設定」は、ショートカットの対象がこの導入先の `.venv\Scripts\pythonw.exe` のときだけ消す(別の導入先のものは残す)。`-StartMenuDir` で場所を差し替えられ、一時フォルダでの再実行(`-Relaunched`)にも渡す。
-- **目印:** 導入先に `.vscalude-voice-install.json` を置く。ないフォルダは、インストールもアンインストールも拒否する(無関係なフォルダを消さないため)。
+- **目印:** 導入先に `.vscode-voice-chat-install.json` を置く(旧名の `.vscalude-voice-install.json` も、導入先の目印として受け付ける)。ないフォルダは、インストールもアンインストールも拒否する(無関係なフォルダを消さないため)。
 - **管理プロセスのミューテックス名は導入先に関係なく共通**。そのため、導入先の `start.py --stop` が止めるのは、その導入先の `.manager.pid` の PID だけ(ミューテックスがあっても、記録がなければ何もしない)。別の場所の管理プロセスが動いていると、新しい導入先は起動しないので、インストーラーが警告する。
 - **`voice/start.py` の変更:** 読み上げサーバーの `.venv` がないとき、`tts-server` を起動対象に入れない(入れていた場合、無限に再試行していた)。
 
@@ -331,7 +331,8 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 - 読み上げサーバーの実起動と、実際の読み上げ(GPU が使用中のため)。導入先の `tts-server.log` で確認できる。
 - 配布先の VS Code でのフックの発火、キー割り当ての動作。
 - GPU の演算能力が7.0未満では PyTorch(CUDA 12.8)の対象外、とした判定は、確かめていない推測。
-- silentcipher のモデルのライセンス(モデルカードにも記載なし)。
+- silentcipher のモデル(重み)のライセンス(GitHub にも Hugging Face にも記載なし)。透かしは残してある。モデルを読み込めないときは、サーバーが警告を出して透かしなしで動く(`irodori_tts/watermark.py` で確認)。外す手順は確かめていないので、利用者向けには書いていない。
+- `facebook/dacvae-watermarked`(Semantic-DACVAE の元の重み)の LICENSE へのリンクが切れていて、条文を直接は読めていない。設定欄は apache-2.0、説明文は SAM License で食い違う。SAM License の禁止事項は SAM 3 の条文で確認した。
 - GitHub などの配布元が、将来 URL を変えたり消したりしたとき。
 - 古い PowerShell や、ExecutionPolicy をグループポリシーで固定された PC(`install.cmd` は `-ExecutionPolicy Bypass` で呼ぶが、グループポリシーには勝てない)。
 
@@ -551,3 +552,15 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 - **設定画面:** 読み上げの区分に「声で止めたとき」の入力欄(0〜1440 の整数)。サーバー側の検証は `settings_app.validate_config_updates`(整数以外・範囲外・真偽値は 400)。画面も同じ範囲を確かめ、不正なら保存を止める。
 - **確かめたこと(関数単位。音は鳴らしていない):** `wake.speak_command` で、止める10例(「読み上げ止めて」「読み上げを止めて」「読み上げ停止」「読み上げオフ」「静かにして」「読み上げを止めてください。」「読み上げ、止めて!」「読み上げ止めてお願いします」「静かにしてください」「読みあげ停止して」)、戻す6例(「読み上げ再開」「読み上げを再開して」「読み上げオン」「また読んで」ほか)が当たり、普通の依頼7例(「読み上げを止める機能を作って」「読み上げ停止のコードを直して」「静かにしてほしいときの処理を追加して」「読み上げ再開の関数にテストを書いて」「テストを実行して」「また読んでおいて、その結果を教えて」「読み上げ」だけ)は当たらない。`find_call` と組み合わせて、「ジャービス、読み上げ止めて」は止める、「ジャービス、読み上げを再開して」は戻す、「ジャービス、読み上げを止める機能を作って」は命令にならない、「ジャービス」だけは名前だけの呼びかけ。状態ファイルを一時フォルダに替えて、止めている間は `speak.speak()` が `speak_now` まで進まず、`copilot_hook.run_speak` も読まない。期限切れで戻り、ファイルが消える。`inf` は戻らない。`clear_pause` で戻る。`speakPauseMinutes` の読み取り(なし・不正は 30、0 と 15 と 2.5 はそのまま)。設定画面の検証(0 と 1440 は受理、-1・1441・2.5・文字列・真偽値・null は拒否)。`voice/config.json` と `installer/config.default.json` の項目名の集合が同じ。`settings.html` の JavaScript の構文(`node --check`)。`build.ps1` が通る。
 - **未確認:** マイクでの実地(命令の聞き取り、合図の音、止めたときに再生中の声が止まること)。実際の認識で「読み上げ」が別の表記(「読み上げ」以外の誤認)になる場合は命令にならない。設定画面の入力欄の見た目と保存の操作(ブラウザでは開いていない)。止めている間に Copilot / Claude Code の本物のフックから呼ばれたときの動作(関数単位のみ)。
+
+## 公開に向けた名前とライセンスの整理(2026-12-18)
+
+社外にも配る前提で、ライセンスと名前を整えた。
+
+- **自作部分のライセンス:** `voice/` と `installer/` は MIT。リポジトリ直下の `LICENSE`(著作権者は `matsui110`)を、zip の直下にも入れる。`LICENSE` に `{{COPYRIGHT_HOLDER}}` が残っていると、`build.ps1` は理由を出して zip を作らない。個人名の検査は `LICENSE` だけ対象外にした。
+- **出典と制限:** `installer/README.md` の「ライセンスと出典」を書き直した。SAM License の禁止事項、dacvae(Apache-2.0)、silentcipher の重みが未確認であること、Irodori-TTS v5 の倫理面の制限と学習データの出典が非公開であること、Anthropic・Microsoft・GitHub と無関係で商標は各社のものであること、声を足すときは権利と本人の同意があるものだけを使うこと、を載せた。
+- **製品名を `vscode-voice-chat` に変更:** 導入先の既定、Copilot のフックのファイル名、zip の名前、キー割り当ての目印のコメント、導入先の目印ファイル、`userconfig.py` が「自分のもの」と見分ける条件、README の見出しと本文。変えていないもの: 呼びかけ「クロード君」と判定、読みの辞書の "Claude"、入力先の内部ID `claude` / `copilot`、開発用フォルダの名前、これより前の変更記録(旧名のまま)。**管理プロセスと `listen.py` のミューテックス名(`vscalude-voice-manager` `vscalude-voice-listen`)は、旧版と新しい版が同時に動かないよう、あえて変えていない**(利用者には見えない)。スタートメニューの「音声チャットの設定」は製品名を含まないので、名前は変えず、ショートカットの対象だけが新しい導入先になる。
+- **旧名からの移行(`install.ps1`):** 既定の場所 `%LOCALAPPDATA%\vscalude-voice` に、目印(`.vscalude-voice-install.json`)の名前と場所が合う導入先があるとき、旧版の管理プロセスを止め、`voice\config.json`、`voice\readings.json`、`tts-server\voices` に利用者が足した声を新しい導入先へ写す。`userconfig.py` が、旧名を指すフックを置き換え(`OTHER_INSTALL`)、旧名の Copilot フックのファイルを消し(`copilot-remove-legacy`。音声チャットのフックと確かめられたものだけ)、キー割り当ての旧名のコメントを新しい名前に書き換える。旧版の導入先は、最後に削除し、消したかどうかを画面に出す。別の場所の旧版は消さない。同じ場所に旧名で入っていた導入先の更新も受け付ける(目印を新しい名前に替える)。`uninstall.ps1` は、旧名の目印の導入先、旧名の既定の場所(`-InstallDir` なしで新しい導入先がないとき)、旧名の Copilot フックも消せる。
+- **声のIDを `claude` から `default` に変更:** `tts-server/voices/claude_0〜2.wav` を `default_0〜2.wav` に、`voices.json` のキーを `default` に、`.env` の `IRODORI_DEFAULT_VOICE` を `default` にした。設定の `voice` が `claude` のときは `default` として扱う(`common.load_config` で読み替えるので、読み上げ、設定画面、返事の声のすべてに効く)。インストーラーは、`config.json` の値を `default` に書き換え、その場で更新する場合は `voices.json` と見本の wav も入れ替える。サーバーへは設定の `voice` をそのまま渡す(`speak.synthesize` の `voice`)。
+- **ガイド:** `導入と使い方ガイド.pdf` は、元の Claude Docs の文書(「音声チャット(vscode-voice-chat) 導入と使い方ガイド」)で名前を新しくし、「更新」に旧名からの移行を1文足して、A4 で書き出し直した。旧名は、その移行の文にだけ残る。
+- **未確認:** 実機での移行(旧版が入ったPCに新しい zip を入れる流れ)。

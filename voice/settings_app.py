@@ -37,7 +37,7 @@ PREVIEW_MAX = 200
 VOICE_EXTS = {".wav", ".flac", ".mp3", ".m4a", ".ogg", ".opus", ".aac", ".webm"}
 VOICE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 VOICE_LABELS = {
-    "claude": "標準の声(claude)",
+    "default": "標準の声",
     "female_standard": "低めの女性・標準",
     "female_mature": "深みのある大人の女性",
     "female_announcer": "アナウンサー風",
@@ -390,7 +390,7 @@ def preview(body, voices):
         raise ApiError(400, "その声は voices フォルダにありません")
     upd = validate_config_updates(sent, voices)
     cfg = dict(cfg, **upd)
-    for k, default in (("voice", "claude"), ("speed", 1.0), ("volume", 1.0)):
+    for k, default in (("voice", "default"), ("speed", 1.0), ("volume", 1.0)):
         cfg.setdefault(k, default)
     if cfg["voice"] not in {x["id"] for x in voices}:
         raise ApiError(400, f"いまの声({cfg['voice']})が voices フォルダにありません。声を選び直してください")

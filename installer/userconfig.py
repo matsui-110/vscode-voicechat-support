@@ -2,8 +2,10 @@
 
 hooks-add     : ~/.claude/settings.json に、導入先の voice/start.py と voice/speak.py を呼ぶフックを足す
 hooks-remove  : 導入先を指すフックだけを消す
-copilot-add   : ~/.copilot/hooks/vscalude-voice.json(Copilot Chat のフック)を、導入先のパスで作る
+copilot-add   : ~/.copilot/hooks/vscode-voice-chat.json(Copilot Chat のフック)を、導入先のパスで作る
 copilot-remove: そのファイルを、導入先の voice/copilot_hook.py を指すときだけ消す
+copilot-remove-legacy: 旧名(vscalude-voice.json)のフックを消す(旧版から移すとき、二重に読み上げないため)
+voice-migrate : voice/config.json の "voice": "claude" を "default" に直す(声のIDの改名)
 key-add       : keybindings.json に Ctrl+Alt+Shift+F12 と F11 の割り当てを足す(JSONC のまま、コメントを保つ)
 key-remove    : 自分が足した割り当て(目印のコメント付き)だけを消す
 speak         : voice/config.json の "speak" を書き換える(行だけ置換して、他の書式を保つ)
@@ -19,7 +21,8 @@ import sys
 import time
 from pathlib import Path
 
-MARK = "vscalude-voice"
+MARK = "vscode-voice-chat"
+LEGACY_MARK = "vscalude-voice"  # 旧名。旧版が足したものを見分けて、置き換え・削除するために残す
 KEY_COMMENT = f"// {MARK}(音声入力)が、Claude Code のチャット欄へ移動するために使う"
 COPILOT_COMMENT = f"// {MARK}(音声入力)が、Copilot Chat の入力欄へ移動するために使う"
 COPILOT_OPEN = "workbench.action.chat.open"
@@ -41,17 +44,20 @@ def is_copilot_open(entry):
 # 足すキー割り当て。key は小文字・空白なしの形。lines は、目印のコメントの下に書く本体
 KEYS = [
     {"key": "ctrl+alt+shift+f12", "comment": KEY_COMMENT, "ours": is_claude_focus,
+     "legacy_comment": KEY_COMMENT.replace(MARK, LEGACY_MARK),
      "lines": ["{", '    "key": "ctrl+alt+shift+f12",', '    "command": "runCommands",',
                '    "args": { "commands": [{ "command": "claude-vscode.focus", "args": "keyboardOnly" }] }', "}"],
      "foreign": "(Claude Code のチャット欄へ移る割り当てではありません。音声入力の文字がチャット欄に入らない"
                 "ことがあります。必要なら手で変更してください)"},
     {"key": "ctrl+alt+shift+f11", "comment": COPILOT_COMMENT, "ours": is_copilot_open,
+     "legacy_comment": COPILOT_COMMENT.replace(MARK, LEGACY_MARK),
      "lines": ["{", '    "key": "ctrl+alt+shift+f11",', f'    "command": "{COPILOT_OPEN}"', "}"],
      "foreign": "(Copilot Chat の入力欄へ移る割り当て(workbench.action.chat.open)ではありません。"
                 "「コパイロット君」の音声入力の文字が Copilot Chat の入力欄に入らないことがあります。必要なら手で変更してください)"},
 ]
 HOOK_FILE = re.compile(r"[/\\]voice[/\\](start|speak)\.py$", re.I)
-OTHER_INSTALL = re.compile(r"vscalude-voice[/\\]voice[/\\](start|speak)\.py$", re.I)  # 導入先の名前を変えていない他の場所
+# 導入先の名前を変えていない他の場所(旧名の導入先も含む)
+OTHER_INSTALL = re.compile(r"(?:vscalude-voice|vscode-voice-chat)[/\\]voice[/\\](start|speak)\.py$", re.I)
 
 
 class Stop(Exception):
@@ -146,7 +152,7 @@ def hooks_add(path, install_dir):
             for h in g["hooks"]:
                 script = hook_script(h)
                 if script and not norm(script).startswith(mine + "/") and OTHER_INSTALL.search(script):
-                    replaced.append(script)  # 別の場所の vscalude-voice。二重に読み上げないよう置き換える
+                    replaced.append(script)  # 別の場所(旧名を含む)の音声チャット。二重に読み上げないよう置き換える
                     changed = True
                 else:
                     keep.append(h)
@@ -335,6 +341,10 @@ def key_add(path):
         return
     text, bom = read_text(path)
     new, added = text, False
+    for spec in KEYS:  # 旧名の目印のコメントは、新しい名前のものに書き換える(割り当て本体はそのまま)
+        if spec["legacy_comment"] in new:
+            new, added = new.replace(spec["legacy_comment"], spec["comment"]), True
+            print(f"{spec['key']}: 旧名の目印のコメントを新しい名前に書き換えました。")
     for spec in KEYS:
         data = parse_text(new)[2]
         found = has_key(data, spec)
@@ -355,7 +365,8 @@ def remove_entry(text, spec):
     clean, spans, data = parse_text(text)
     for (a, b), e in zip(spans, data):
         if isinstance(e, dict) and spec["ours"](e) and str(e.get("key", "")).replace(" ", "").lower() == spec["key"]:
-            m = re.search(r"[ \t]*" + re.escape(spec["comment"]) + r"[ \t]*\r?\n[ \t]*$", text[:a])
+            marks = "|".join(re.escape(c) for c in (spec["comment"], spec["legacy_comment"]))
+            m = re.search(r"[ \t]*(?:" + marks + r")[ \t]*\r?\n[ \t]*$", text[:a])
             if not m:
                 print(f"{spec['key']}: 目印のコメントがないので、自分が足した割り当てではないとみなして残しました。")
                 return None
@@ -391,7 +402,7 @@ def key_remove(path):
         print("自分が足したキー割り当ては見つかりませんでした。")
 
 
-# ---- Copilot Chat のフック(~/.copilot/hooks/vscalude-voice.json) ----
+# ---- Copilot Chat のフック(~/.copilot/hooks/vscode-voice-chat.json) ----
 
 def copilot_spec(install_dir):
     d = Path(install_dir)
@@ -442,6 +453,24 @@ def copilot_remove(path, install_dir):
     print(f"Copilot Chat のフックを削除しました: {path}")
 
 
+def copilot_remove_legacy(path):
+    """旧名のフックファイルを消す。中身が音声チャットの copilot_hook.py を指すときだけ(別の物は消さない)。"""
+    if not path.exists():
+        print("旧名の Copilot Chat のフックはありません。")
+        return
+    data = read_json_or_none(path)
+    try:
+        cmds = [h["command"] for groups in data["hooks"].values() for h in groups if isinstance(h.get("command"), str)]
+    except (KeyError, TypeError, AttributeError):
+        cmds = []
+    if not any(re.search(r"voice[/\\]copilot_hook\.py", c.replace("''", "'"), re.I) for c in cmds):
+        print(f"旧名のファイルですが、音声チャットのフックではないので残しました: {path}")
+        return
+    backup(path)
+    path.unlink()
+    print(f"旧名の Copilot Chat のフックを削除しました: {path}")
+
+
 # ---- voice/config.json の speak ----
 
 def set_speak(path, value):
@@ -454,9 +483,20 @@ def set_speak(path, value):
     print(f"speak を {value} にしました。")
 
 
+def migrate_voice(path):
+    """声のIDを claude から default に改名した。旧い config.json の値を、その行だけ置換して直す。"""
+    text, bom = read_text(path)
+    new, n = re.subn(r'("voice"\s*:\s*)"claude"', r'\g<1>"default"', text, count=1)
+    if n:
+        write_text(path, new, bom)
+        print('voice を "claude" から "default" に直しました。')
+    else:
+        print("voice の直しは不要です。")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["hooks-add", "hooks-remove", "copilot-add", "copilot-remove", "key-add", "key-remove", "speak"])
+    ap.add_argument("cmd", choices=["hooks-add", "hooks-remove", "copilot-add", "copilot-remove", "key-add", "key-remove", "speak", "copilot-remove-legacy", "voice-migrate"])
     ap.add_argument("--settings")
     ap.add_argument("--file")
     ap.add_argument("--install-dir")
@@ -471,6 +511,10 @@ def main():
             copilot_add(Path(a.file), a.install_dir)
         elif a.cmd == "copilot-remove":
             copilot_remove(Path(a.file), a.install_dir)
+        elif a.cmd == "copilot-remove-legacy":
+            copilot_remove_legacy(Path(a.file))
+        elif a.cmd == "voice-migrate":
+            migrate_voice(Path(a.file))
         elif a.cmd == "key-add":
             key_add(Path(a.file))
         elif a.cmd == "key-remove":

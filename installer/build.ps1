@@ -1,4 +1,4 @@
-﻿# 配布用の zip(dist\vscalude-voice-<版>.zip)を作る。PowerShell 5.1 で動く。
+﻿# 配布用の zip(dist\vscode-voice-chat-<版>.zip)を作る。PowerShell 5.1 で動く。
 # 入れるものは下の許可リストだけ。ログ・状態ファイル・モデル・.venv・hf・cache・個人用の設定は入らない。
 [CmdletBinding()]
 param([string]$Output, [string]$Version)
@@ -26,8 +26,8 @@ if ($ver -notmatch '^\d+\.\d+\.\d+([-+.][0-9A-Za-z.-]+)?$' -and $ver -notmatch '
 }
 $version = $ver   # 以降は小文字の $version を使う(PowerShell は大文字小文字を区別しないので、-Version の値と同じ変数)
 $defaultOutput = -not $Output
-if ($defaultOutput) { $Output = Join-Path $repo "dist\vscalude-voice-$version.zip" }
-$stage = Join-Path ([IO.Path]::GetTempPath()) ('vscalude-voice-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
+if ($defaultOutput) { $Output = Join-Path $repo "dist\vscode-voice-chat-$version.zip" }
+$stage = Join-Path ([IO.Path]::GetTempPath()) ('vscode-voice-chat-build-' + [guid]::NewGuid().ToString('N').Substring(0, 8))
 
 # 配布物の中の場所 = リポジトリの中の場所
 $allow = [ordered]@{}
@@ -61,6 +61,13 @@ foreach ($f in 'install.ps1', 'uninstall.ps1', 'userconfig.py', 'hf_fetch.py', '
     $allow["_files/setup/$f"] = Join-Path $PSScriptRoot $f
 }
 foreach ($f in 'install.cmd', 'uninstall.cmd', 'README.md', '導入と使い方ガイド.pdf') { $allow[$f] = Join-Path $PSScriptRoot $f }
+# LICENSE は zip の直下に入れる。著作権者が仮の文字のままなら、配らないよう止める
+$licenseSrc = Join-Path $repo 'LICENSE'
+if (-not (Test-Path -LiteralPath $licenseSrc)) { throw "LICENSE がありません: $licenseSrc" }
+if ((Get-Content -LiteralPath $licenseSrc -Raw -Encoding UTF8) -match '\{\{COPYRIGHT_HOLDER\}\}') {
+    throw 'LICENSE の著作権者が仮の文字({{COPYRIGHT_HOLDER}})のままです。著作権者の名前に置き換えてから作り直してください。zip は作りません。'
+}
+$allow['LICENSE'] = $licenseSrc
 
 try {
     foreach ($k in $allow.Keys) {
@@ -82,7 +89,8 @@ try {
 
     # 個人のパスや名前が混ざっていないこと
     # wav と pdf はバイナリ(pdf の本文は圧縮されていて文字列検査が効かない)ので対象外。pdf の中身は作成時に確かめる
-    $bad = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Extension -notin '.wav', '.pdf' } |
+    # LICENSE だけは対象外にする(著作権者として個人名が入るのが正しいため)
+    $bad = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Extension -notin '.wav', '.pdf' -and $_.FullName -ne (Join-Path $stage 'LICENSE') } |
         Select-String -Pattern 'C:\\Users\\', 'c:\\works', 'c:/works', 'matsui' -SimpleMatch:$false -List
     if ($bad) { throw ("個人のパスや名前が含まれています: " + (($bad | ForEach-Object { $_.Path }) -join ', ')) }
 
@@ -102,7 +110,7 @@ try {
     '{0}  ({1:N1} MB, version {2})' -f $Output, ((Get-Item $Output).Length / 1MB), $version
     # 既定の出力のときだけ、dist に最新の1つを残す(-Output 指定では他を消さない)
     if ($defaultOutput) {
-        foreach ($old in Get-ChildItem (Split-Path $Output -Parent) -Filter 'vscalude-voice*.zip' -File) {
+        foreach ($old in Get-ChildItem (Split-Path $Output -Parent) -Filter 'vscode-voice-chat*.zip' -File) {
             if ($old.FullName -ne (Get-Item $Output).FullName) { Remove-Item -LiteralPath $old.FullName -Force; '古い zip を消しました: ' + $old.Name }
         }
     }

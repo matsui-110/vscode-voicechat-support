@@ -20,7 +20,11 @@ def entrypoint_ok():
 
 
 def load_config():
-    return json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))
+    cfg = json.loads((HERE / "config.json").read_text(encoding="utf-8-sig"))
+    # 声のIDを claude から default に変えた。旧い設定の値はここで読み替える(読み上げ・設定画面・返事の声は、すべてここを通る)
+    if isinstance(cfg, dict) and cfg.get("voice") == "claude":
+        cfg["voice"] = "default"
+    return cfg
 
 
 PLAYING = HERE / ".playing"  # 読み上げ中は speak.py が更新し続ける

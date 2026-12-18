@@ -205,7 +205,7 @@ let cfgOrig = null, cfg = null;   // 設定(保存済み、いま)
 let userOrig = new Map(), user = new Map();   // 自分用の辞書: 正規化した表記 -> {k, v}
 let defaults = new Map();
 // config.json に項目がないときの表示用(触らない限り保存しない)。読む側が必須にしている項目は、配布の初期値に合わせる
-const DEFAULTS = { speak: true, speakProgress: false, voice: "claude", speed: 1.0, volume: 1.0, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
+const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
   wakeName: "クロード君", wakeHeard: [], claudeWake: true, copilotWake: true, copilotWakeName: "コパイロット君", copilotWakeHeard: [], wakeReply: "はい、なんでしょう。" };
 const KEY_LABELS = { "right ctrl": "右 Ctrl", "right shift": "右 Shift", "right alt": "右 Alt", "pause": "Pause", "scroll lock": "Scroll Lock", "f13": "F13" };
 let maxBad = false, pauseBad = false, replyBad = false, busy = false;
