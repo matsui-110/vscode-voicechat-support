@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>音声チャットの設定</title>
+<style nonce="__NONCE__">
+:root {
+  --bg: #f6f7f9; --card: #fff; --text: #1d2330; --sub: #5b6475; --line: #d6dae2;
+  --accent: #2459d6; --accent-text: #fff; --warn-bg: #fff4d6; --warn-text: #5c4300; --err-bg: #fde4e4; --err-text: #7a1010;
+  --ok-bg: #def5e5; --ok-text: #12522a; --field: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171d; --card: #1d222b; --text: #e6e9ef; --sub: #a0a8b8; --line: #384050;
+    --accent: #6c9bff; --accent-text: #0b1020; --warn-bg: #3d3410; --warn-text: #f3e2a0; --err-bg: #4a1f1f; --err-text: #ffd0d0;
+    --ok-bg: #173a25; --ok-text: #bdf0cf; --field: #151a22;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Yu Gothic UI", "Meiryo UI", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 16px 16px 96px; }
+h1 { font-size: 20px; margin: 8px 0 12px; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 14px 0; }
+.note { color: var(--sub); font-size: 13px; margin: 6px 0; }
+.banner { border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.banner.warn { background: var(--warn-bg); color: var(--warn-text); }
+.banner.err { background: var(--err-bg); color: var(--err-text); }
+.banner.ok { background: var(--ok-bg); color: var(--ok-text); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0; }
+.row > label.name { min-width: 7em; font-weight: 600; }
+.grow { flex: 1 1 200px; min-width: 0; }
+input[type=text], input[type=number], select, textarea { width: 100%; background: var(--field); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+textarea { resize: vertical; min-height: 4.2em; }
+button { font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.val { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+.voice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
+.voice label { flex: 1 1 180px; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.voice.sel { border-color: var(--accent); }
+.voice small { color: var(--sub); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; overflow-wrap: anywhere; }
+th { font-size: 13px; color: var(--sub); font-weight: 600; }
+td.act { white-space: nowrap; text-align: right; }
+td.act button { margin-left: 4px; padding: 3px 8px; font-size: 13px; }
+td input[type=text] { padding: 4px 6px; }
+.tag { font-size: 12px; background: var(--warn-bg); color: var(--warn-text); border-radius: 4px; padding: 0 6px; margin-left: 4px; }
+.off td:first-child, .off td:nth-child(2) { text-decoration: line-through; color: var(--sub); }
+details summary { cursor: pointer; font-weight: 600; }
+#bar { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 16px; }
+#bar .in { max-width: 760px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+#status { flex: 1 1 200px; font-size: 14px; }
+.hidden { display: none !important; }
+.note.err { color: var(--err-text); background: var(--err-bg); border-radius: 4px; padding: 0 6px; }
+.note.err:empty { display: none; }
+input.short { width: 7em !important; }
+h3 { font-size: 15px; margin: 12px 0 4px; }
+.endalign { align-self: flex-end; }
+details.defaults { margin-top: 14px; }
+.row > span.name { min-width: 7em; font-weight: 600; }
+.wake { border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px 10px; margin: 12px 0; }
+.wake h3 { margin-top: 8px; }
+ul.heard { list-style: none; margin: 4px 0; padding: 0; }
+ul.heard li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+ul.heard button { padding: 3px 8px; font-size: 13px; }
+.recdot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: #d11a2a; margin-right: 6px; vertical-align: middle; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .recdot { animation: none; } }
+.note.rec { color: var(--err-text); background: var(--err-bg); border-radius: 4px; padding: 2px 8px; font-weight: 600; }
+.wmsg { flex: 1 1 200px; margin: 0; }
+ol.steps { margin: 6px 0; padding-left: 1.6em; font-size: 13px; color: var(--sub); }
+ol.steps li { margin: 2px 0; }
+.note.info { background: var(--line); border-radius: 4px; padding: 2px 8px; }
+.note.info:empty, .note.hint:empty { display: none; }
+@media (max-width: 520px) {
+  main { padding: 10px 10px 110px; } section { padding: 12px; }
+  .row > label.name { min-width: 100%; }
+  td.act { white-space: normal; }
+  table.dict, table.dict tbody, table.dict tr, table.dict td { display: block; width: 100%; }
+  table.dict thead { display: none; }
+  table.dict tr { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  table.dict td { border: 0; padding: 2px 0; text-align: left !important; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>音声チャットの設定</h1>
+  <div id="banners"></div>
+
+  <section aria-labelledby="h-speak">
+    <h2 id="h-speak">読み上げ</h2>
+    <div id="tts" class="banner warn hidden" role="status"></div>
+    <div class="row"><label class="name" for="speak">読み上げる</label><input type="checkbox" id="speak"></div>
+    <div class="row"><label class="name" for="speakProgress">途中のメッセージも読む</label><input type="checkbox" id="speakProgress"></div>
+    <p class="note">作業の途中に書くメッセージも読み上げます。読み上げ中は呼びかけを聞かないので、その分だけ呼びかけが通らない時間が増えます。</p>
+    <div class="row"><span class="name">声</span></div>
+    <div id="voices" role="radiogroup" aria-label="声"></div>
+    <div class="row">
+      <label class="name" for="speed">速さ</label>
+      <div class="grow"><input type="range" id="speed" min="0.7" max="2" step="0.05"></div>
+      <output class="val" id="speedv" for="speed"></output>
+    </div>
+    <div class="row">
+      <label class="name" for="volume">音量</label>
+      <div class="grow"><input type="range" id="volume" min="0" max="1" step="0.05"></div>
+      <output class="val" id="volumev" for="volume"></output>
+    </div>
+    <p class="note">音量はこの読み上げだけの大きさです。Windows 全体の音量は変わりません。</p>
+    <div class="row">
+      <label class="name" for="maxChars">長さの目安</label>
+      <input type="number" id="maxChars" class="short" min="50" max="3000" step="50">
+      <span class="note">文字。これを超えた分は省略します。</span>
+      <span id="maxerr" class="note err" role="alert"></span>
+    </div>
+    <div class="row">
+      <label class="name" for="speakPauseMinutes">声で止めたとき</label>
+      <input type="number" id="speakPauseMinutes" class="short" min="0" max="1440" step="5">
+      <span class="note">分たつと自動で戻します。0 なら「読み上げ再開」と言うまで戻しません。</span>
+      <span id="pauseerr" class="note err" role="alert"></span>
+    </div>
+    <p class="note">呼びかけに続けて「読み上げ止めて」と言うと、読み上げを止めます。「読み上げ再開」で戻ります。ここの「読み上げる」の設定は変わりません。</p>
+    <div class="row"><label class="name" for="sample">試聴の文章</label></div>
+    <textarea id="sample" maxlength="200">GitHubでプルリクエストを作成しました。確認をお願いします。</textarea>
+    <div class="row"><button id="play" type="button">この設定で試聴</button><span id="playmsg" class="note" role="status"></span></div>
+    <p class="note">試聴は、保存していない値(声・速さ・音量・辞書)でも試せます。音はこの画面から鳴ります。</p>
+  </section>
+
+  <section aria-labelledby="h-dict">
+    <h2 id="h-dict">読み方の辞書</h2>
+    <p class="note">英字や、漢字の固有名詞(人名・社名・地名など)の読みも登録できます。保存すると、次の返答から使われます。</p>
+    <h3>自分用</h3>
+    <table class="dict" id="usertable" aria-label="自分用の辞書">
+      <thead><tr><th>表記</th><th>読み</th><th></th></tr></thead>
+      <tbody id="user"></tbody>
+    </table>
+    <p id="userEmpty" class="note">まだありません。下から追加できます。</p>
+    <div class="row">
+      <div class="grow"><label class="note" for="newk">表記</label><input type="text" id="newk" maxlength="100" placeholder="例: Kubernetes"></div>
+      <div class="grow"><label class="note" for="newv">読み</label><input type="text" id="newv" maxlength="200" placeholder="例: クーバネティス"></div>
+      <button id="add" type="button" class="endalign">追加</button>
+    </div>
+    <p id="adderr" class="note" role="alert"></p>
+    <details class="defaults">
+      <summary>標準の辞書(<span id="dcount">0</span>件)</summary>
+      <p class="note">更新で内容が変わることがあります。変えたいものは「直す」で自分用に上書きします。</p>
+      <div class="row"><label class="name" for="search">検索</label><div class="grow"><input type="text" id="search" placeholder="表記か読みの一部"></div></div>
+      <table class="dict" aria-label="標準の辞書">
+        <thead><tr><th>表記</th><th>読み</th><th></th></tr></thead>
+        <tbody id="default"></tbody>
+      </table>
+    </details>
+  </section>
+
+  <section aria-labelledby="h-in">
+    <h2 id="h-in">音声入力</h2>
+    <div class="row"><label class="name" for="pushToTalkKey">押して話すキー</label>
+      <div class="grow"><select id="pushToTalkKey"></select></div></div>
+    <div class="row"><label class="name" for="autoSend">自動送信</label><input type="checkbox" id="autoSend">
+      <span class="note">オフにすると、送信前に自分で確認できます。</span></div>
+    <div class="row"><label class="name" for="wakeWord">呼びかけ</label><input type="checkbox" id="wakeWord">
+      <span class="note" id="wakeNote">名前で呼びかけて話し始めます。オフにすると、マイクを常時は使いません。</span></div>
+    <p class="note" id="wakeTip"></p>
+    <ol class="steps" id="wakeSteps" aria-label="呼びかけの名前を変える手順"></ol>
+    <div id="wakes"></div>
+    <div class="row"><button id="tryWake" type="button">試しに話す</button>
+      <div class="note wmsg" id="tryMsg" role="status" aria-live="polite"></div></div>
+    <p class="note">「試しに話す」は、保存していない名前・登録した表記のままで、1回話した文が呼びかけとして反応するかを確かめます(マイクを使います。何も登録・保存しません)。</p>
+    <div class="row"><label class="name" for="wakeReply">呼びかけの返事</label>
+      <div class="grow"><input type="text" id="wakeReply" maxlength="40" autocomplete="off" placeholder="はい、なんでしょう。"></div></div>
+    <p id="replyerr" class="note err" role="alert"></p>
+    <p class="note">名前だけ呼んだときに、続きを促す合図として、この言葉を読み上げの声で返します。空にすると「ピッ」という音になります。読み上げサーバーが動いていないときも「ピッ」になります。</p>
+    <p class="note">この項目を保存すると、音声入力が約1秒で再起動して反映されます。</p>
+  </section>
+</main>
+
+<div id="bar"><div class="in">
+  <div id="status" role="status" aria-live="polite"></div>
+  <button id="save" class="primary" type="button" disabled>保存</button>
+</div></div>
+
+<script nonce="__NONCE__">
+"use strict";
+const $ = (id) => document.getElementById(id);
+const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
+  "wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard", "wakeReply"];
+const BAD = /[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]/;
+const norm = (k) => k.toLowerCase().replace(/\s+/g, " ");
+
+let token = sessionStorage.getItem("t") || "";
+const m = location.hash.match(/t=([^&]+)/);
+if (m) { token = decodeURIComponent(m[1]); sessionStorage.setItem("t", token); history.replaceState(null, "", location.pathname); }
+const cid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 40);
+
+let S = null;          // サーバーの状態
+let cfgOrig = null, cfg = null;   // 設定(保存済み、いま)
+let userOrig = new Map(), user = new Map();   // 自分用の辞書: 正規化した表記 -> {k, v}
+let defaults = new Map();
+// config.json に項目がないときの表示用(触らない限り保存しない)。読む側が必須にしている項目は、配布の初期値に合わせる
+const DEFAULTS = { speak: true, speakProgress: false, voice: "claude", speed: 1.0, volume: 1.0, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
+  wakeName: "クロード君", wakeHeard: [], claudeWake: true, copilotWake: true, copilotWakeName: "コパイロット君", copilotWakeHeard: [], wakeReply: "はい、なんでしょう。" };
+const KEY_LABELS = { "right ctrl": "右 Ctrl", "right shift": "右 Shift", "right alt": "右 Alt", "pause": "Pause", "scroll lock": "Scroll Lock", "f13": "F13" };
+let maxBad = false, pauseBad = false, replyBad = false, busy = false;
+const wakeBad = { claude: false, copilot: false };
+let dead = false, saving = false, editing = null, audio = null, audioUrl = null;
+
+// ---------- 通信 ----------
+async function api(path, body) {
+  let r;
+  try {
+    r = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: Object.assign({ "X-Settings-Token": token }, body === undefined ? {} : { "Content-Type": "application/json" }),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    markDead();
+    throw new Error("設定画面のサーバーに接続できません");
+  }
+  if (!r.ok) {
+    let msg = "エラーが起きました(" + r.status + ")";
+    try { msg = (await r.json()).error || msg; } catch (e) {}
+    const err = new Error(msg); err.status = r.status; throw err;
+  }
+  return r;
+}
+function markDead() {
+  if (dead) return; dead = true;
+  banner("err", "設定画面のサーバーが終わっています。スタートメニューの「音声チャットの設定」から開き直してください。", "dead");
+  $("save").disabled = true; $("play").disabled = true; syncWake();
+}
+function banner(kind, text, id) {
+  const box = $("banners");
+  let el = id && box.querySelector('[data-id="' + id + '"]');
+  if (!el) { el = document.createElement("div"); if (id) el.dataset.id = id; box.appendChild(el); }
+  el.className = "banner " + kind; el.setAttribute("role", kind === "err" ? "alert" : "status");
+  el.textContent = text;
+}
+function unbanner(id) { const e = $("banners").querySelector('[data-id="' + id + '"]'); if (e) e.remove(); }
+
+// ---------- 生存の知らせ ----------
+function alive(closing) {
+  const opt = { method: "POST", keepalive: !!closing, headers: { "X-Settings-Token": token, "Content-Type": "application/json" },
+                body: JSON.stringify({ id: cid, closing: !!closing }) };
+  return fetch("/api/alive", opt).then((r) => { if (r.ok && dead) location.reload(); }).catch(() => { if (!closing) markDead(); });
+}
+setInterval(() => alive(false), 15000);
+window.addEventListener("pagehide", () => alive(true));
+window.addEventListener("pageshow", (e) => { if (e.persisted) alive(false); });
+window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
+
+// ---------- 差分 ----------
+function cfgDiff() {
+  const d = {};
+  if (!cfg) return d;
+  for (const k of CFG_KEYS) if (k in cfg && JSON.stringify(cfg[k]) !== JSON.stringify(cfgOrig[k])) d[k] = cfg[k];
+  return d;
+}
+// 配列は共有しない(片方を変えても、保存済みの値が変わらないように)
+function cloneCfg(o) { const c = Object.assign({}, o); for (const k in c) if (Array.isArray(c[k])) c[k] = c[k].slice(); return c; }
+function readingsDiff() {
+  const set = {}, del = [];
+  for (const [n, o] of userOrig) { if (!user.has(n)) del.push(o.k); }
+  for (const [n, c] of user) { const o = userOrig.get(n); if (!o || o.v !== c.v || o.k !== c.k) set[c.k] = c.v; }
+  return { set, delete: del };
+}
+function hasReadingsDiff() { const d = readingsDiff(); return Object.keys(d.set).length > 0 || d.delete.length > 0; }
+function isDirty() { return Object.keys(cfgDiff()).length > 0 || hasReadingsDiff(); }
+function refreshSave() {
+  const dirty = isDirty();
+  const wbad = wakeBad.claude || wakeBad.copilot;
+  $("save").disabled = !dirty || dead || saving || maxBad || pauseBad || replyBad || wbad;
+  if (!saving && !$("status").dataset.keep) $("status").textContent = maxBad ? "長さの目安を直してください" : pauseBad ? "声で止めたときの分数を直してください" : replyBad ? "呼びかけの返事を直してください" : wbad ? "呼びかけの名前を直してください" : dirty ? "未保存の変更があります" : "";
+}
+function setStatus(text, keep) { const s = $("status"); s.textContent = text; if (keep) s.dataset.keep = "1"; else delete s.dataset.keep; }
+
+// ---------- 状態の取り込み ----------
+function load(state) {
+  S = state;
+  cfgOrig = state.config ? cloneCfg(Object.assign({}, DEFAULTS, state.config)) : null;
+  cfg = state.config ? cloneCfg(cfgOrig) : null;
+  maxBad = false; $("maxerr").textContent = "";
+  pauseBad = false; $("pauseerr").textContent = "";
+  replyBad = false; $("replyerr").textContent = "";
+  wakeBad.claude = wakeBad.copilot = false;
+  userOrig = new Map(state.readings.user.map((e) => [e.n, { k: e.k, v: e.v }]));
+  user = new Map([...userOrig].map(([n, e]) => [n, Object.assign({}, e)]));
+  defaults = new Map(state.readings.default.map((e) => [e.n, { k: e.k, v: e.v }]));
+  unbanner("cfgerr"); unbanner("rderr");
+  if (state.configError) banner("err", state.configError, "cfgerr");
+  if (state.readingsError) banner("err", state.readingsError, "rderr");
+  const sel = $("pushToTalkKey"); sel.textContent = "";
+  for (const k of state.keys) { const o = document.createElement("option"); o.value = k; o.textContent = KEY_LABELS[k] || k; sel.appendChild(o); }
+  renderCfg(); renderVoices(); renderTts(state.tts); renderDicts(); renderWakeAll(); refreshSave();
+}
+function renderCfg() {
+  const off = !cfg;
+  for (const k of CFG_KEYS) { const el = $(k); if (el) el.disabled = off; }
+  $("save").title = off ? "config.json を直すまで設定は保存できません" : "";
+  if (!cfg) return;
+  $("speak").checked = cfg.speak === true;
+  $("speakProgress").checked = cfg.speakProgress === true;
+  // 範囲外の値でも、触るまでは書き換えない。画面の表示だけ範囲に収める
+  $("speed").value = cfg.speed; $("speedv").textContent = Number(cfg.speed).toFixed(2) + " 倍";
+  $("volume").value = cfg.volume; $("volumev").textContent = Math.round(Number(cfg.volume) * 100) + " %";
+  $("maxChars").value = cfg.maxChars;
+  $("speakPauseMinutes").value = cfg.speakPauseMinutes;
+  $("wakeReply").value = cfg.wakeReply;
+  $("pushToTalkKey").value = cfg.pushToTalkKey;
+  $("autoSend").checked = cfg.autoSend === true; $("wakeWord").checked = cfg.wakeWord === true;
+}
+function renderVoices() {
+  const box = $("voices"); box.textContent = "";
+  for (const v of S.voices) {
+    const row = document.createElement("div"); row.className = "voice" + (cfg && cfg.voice === v.id ? " sel" : ""); row.dataset.id = v.id;
+    const lab = document.createElement("label");
+    const r = document.createElement("input"); r.type = "radio"; r.name = "voice"; r.value = v.id;
+    r.checked = !!cfg && cfg.voice === v.id; r.disabled = !cfg;
+    r.addEventListener("change", () => {  // 作り直さない(矢印キーで選ぶときにフォーカスが外れるため)
+      cfg.voice = v.id;
+      box.querySelectorAll(".voice").forEach((el) => el.classList.toggle("sel", el.dataset.id === v.id));
+      refreshSave();
+    });
+    const t = document.createElement("span"); t.textContent = v.label;
+    lab.append(r, t);
+    if (v.label !== v.id) { const s = document.createElement("small"); s.textContent = v.id; lab.appendChild(s); }
+    const b = document.createElement("button"); b.type = "button"; b.className = "tryvoice"; b.textContent = "試聴";
+    b.setAttribute("aria-label", v.label + "を試聴"); b.addEventListener("click", () => play($("sample").value, v.id, b));
+    row.append(lab, b); box.appendChild(row);
+  }
+  syncPlay();
+}
+function renderTts(t) {
+  S.tts = t;
+  const box = $("tts");
+  if (t.state === "ok") { box.classList.add("hidden"); } else { box.classList.remove("hidden"); box.textContent = t.reason; }
+  syncPlay();
+}
+function syncPlay() {
+  const ok = S && S.tts.state === "ok" && !dead && cfg && !busy;
+  $("play").disabled = !ok;
+  document.querySelectorAll("button.tryvoice, button.tryword").forEach((b) => { b.disabled = !ok; });
+}
+
+// ---------- 設定の入力 ----------
+$("speak").addEventListener("change", (e) => { cfg.speak = e.target.checked; refreshSave(); });
+$("speakProgress").addEventListener("change", (e) => { cfg.speakProgress = e.target.checked; refreshSave(); });
+$("autoSend").addEventListener("change", (e) => { cfg.autoSend = e.target.checked; refreshSave(); });
+$("wakeWord").addEventListener("change", (e) => { cfg.wakeWord = e.target.checked; syncWake(); refreshSave(); });
+
+// ---------- 呼びかけの名前 ----------
+const WAKE_T = {
+  claude: { title: "Claude Code", nameKey: "wakeName", heardKey: "wakeHeard", onKey: "claudeWake" },
+  copilot: { title: "Copilot Chat", nameKey: "copilotWakeName", heardKey: "copilotWakeHeard", onKey: "copilotWake" },
+};
+const W = {};
+let wakePrepared = false, tryPrepared = false, recBusy = false;
+const tries = { claude: 0, copilot: 0 };
+function mk(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function defaultName(tid) { return S && S.wake ? S.wake.defaults[tid] : DEFAULTS[WAKE_T[tid].nameKey]; }
+function checkName(v) {
+  if (v.length < 3 || v.length > 20) return "名前は3〜20文字にしてください。";
+  if (/[\[\]<>\uff3b\uff3d\uff1c\uff1e\u0000-\u001f\u007f]/.test(v)) return "名前に改行・制御文字と [ ] < > は使えません。";
+  if (!/[\p{L}\p{N}]/u.test(v)) return "記号だけの名前は使えません。";
+  return "";
+}
+function buildWake(tid) {
+  const t = WAKE_T[tid], box = mk("div", "wake");
+  box.setAttribute("role", "group"); box.setAttribute("aria-labelledby", "wh-" + tid);
+  const h = mk("h3", "", t.title + " へ入力する呼びかけ"); h.id = "wh-" + tid; box.appendChild(h);
+  const w = W[tid] = {};
+  if (t.onKey) {
+    const row = mk("div", "row"), lab = mk("label", "name", "この呼びかけ"); lab.htmlFor = t.onKey;
+    const cb = mk("input"); cb.type = "checkbox"; cb.id = t.onKey; w.on = cb;
+    cb.addEventListener("change", () => { cfg[t.onKey] = cb.checked; renderWake(tid); wakeNote(); refreshSave(); });
+    row.append(lab, cb, mk("span", "note", "オフにすると、この名前では反応しません。")); box.appendChild(row);
+  }
+  const row = mk("div", "row"), lab = mk("label", "name", "名前"); lab.htmlFor = t.nameKey;
+  const g = mk("div", "grow"), inp = mk("input"); inp.type = "text"; inp.id = t.nameKey; inp.maxLength = 30; inp.autocomplete = "off"; w.name = inp;
+  g.appendChild(inp);
+  const reset = mk("button", "", "標準に戻す"); reset.type = "button"; w.reset = reset;
+  reset.addEventListener("click", () => { inp.value = defaultName(tid); onName(tid); inp.focus(); });
+  inp.addEventListener("input", () => onName(tid));
+  row.append(lab, g, reset); box.appendChild(row);
+  w.err = mk("p", "note err"); w.err.setAttribute("role", "alert"); box.appendChild(w.err);
+  w.hint = mk("p", "note hint"); box.appendChild(w.hint);
+  w.pend = mk("p", "note info"); w.pend.setAttribute("role", "status"); w.pend.setAttribute("aria-live", "polite"); box.appendChild(w.pend);
+  w.savedText = "";
+  const row2 = mk("div", "row"), rec = mk("button", "", "声で登録"); rec.type = "button"; w.rec = rec;
+  rec.addEventListener("click", () => register(tid));
+  w.msg = mk("div", "note wmsg"); w.msg.setAttribute("role", "status"); w.msg.setAttribute("aria-live", "polite");
+  row2.append(rec, w.msg); box.appendChild(row2);
+  box.appendChild(mk("p", "note", "反応しにくいときに使います。名前を言うと、聞こえ方(認識された表記)を足して反応しやすくします。名前どおりに聞き取れているときは登録はいりません。話した声は保存しません。"));
+  box.appendChild(mk("h4", "note", "登録済みの表記")); box.lastChild.style.margin = "6px 0 0";
+  w.list = mk("ul", "heard"); w.list.id = "heard-" + tid; w.list.setAttribute("aria-label", t.title + " の登録済みの表記"); box.appendChild(w.list);
+  w.empty = mk("p", "note", "まだありません。"); box.appendChild(w.empty);
+  if (tid === "copilot") { w.key = mk("p", "banner warn hidden"); w.key.setAttribute("role", "status"); box.appendChild(w.key); }
+  $("wakes").appendChild(box);
+}
+function onName(tid) {
+  const t = WAKE_T[tid], w = W[tid], v = w.name.value.trim(), e = checkName(v);
+  w.err.textContent = e; w.name.setAttribute("aria-invalid", e ? "true" : "false");
+  wakeBad[tid] = !!e;
+  if (!e && v !== cfg[t.nameKey]) {
+    cfg[t.nameKey] = v;
+    // 前の名前で反応し続けないよう、登録した表記は空にする。保存前の名前に戻したら、元の表記も戻す
+    cfg[t.heardKey] = v === cfgOrig[t.nameKey] ? cfgOrig[t.heardKey].slice() : [];
+  }
+  w.msg.textContent = ""; $("tryMsg").textContent = ""; w.savedText = "";
+  renderWake(tid); wakeNote(); refreshSave();
+}
+function renderWake(tid) {
+  const t = WAKE_T[tid], w = W[tid];
+  if (!cfg) { for (const b of [w.name, w.reset, w.rec, w.on]) if (b) b.disabled = true; return; }
+  if (w.on) w.on.checked = cfg[t.onKey] === true;
+  if (!wakeBad[tid] && document.activeElement !== w.name) w.name.value = cfg[t.nameKey];
+  const list = cfg[t.heardKey] || [];
+  w.list.textContent = "";
+  list.forEach((x, i) => {
+    const li = mk("li"), sp = mk("span", "", x);
+    const del = mk("button", "", "削除"); del.type = "button"; del.setAttribute("aria-label", "「" + x + "」を削除");
+    del.addEventListener("click", () => { cfg[t.heardKey] = cfg[t.heardKey].filter((_, j) => j !== i); renderWake(tid); refreshSave(); });
+    li.append(sp, del); w.list.appendChild(li);
+  });
+  w.empty.classList.toggle("hidden", list.length > 0);
+  // 敬称のヒント(保存は止めない)。照合側(wake.py の split_honorific)と同じ見方
+  const nv = w.name.value.trim().normalize("NFKC"), hm = nv.match(/(?:くん|クン|クーン|くーん|君)$/);
+  w.hint.textContent = !wakeBad[tid] && nv && !(hm && nv.length > hm[0].length) ? "「" + nv + "君」のように君を付けると、誤反応しにくくなります。付けなくても保存できます。" : "";
+  // 未保存の案内。保存が済んだ直後は、VS Code に戻る案内を出す
+  const pend = cfgOrig && (cfg[t.nameKey] !== cfgOrig[t.nameKey] || JSON.stringify(cfg[t.heardKey]) !== JSON.stringify(cfgOrig[t.heardKey]));
+  w.pend.textContent = pend ? "まだ保存していません。保存すると音声入力が再起動して、新しい名前・表記で反応します。" : (w.savedText || "");
+  if (w.key) {
+    const ck = S && S.wake ? S.wake.copilotKey : null;
+    w.key.classList.toggle("hidden", ck === true || cfg.copilotWake !== true);
+    w.key.textContent = ck === false
+      ? "Copilot へ入力するキー割り当て(Ctrl+Alt+Shift+F11)が keybindings.json にありません。足すまで、Copilot 宛ての呼びかけは入力されません(インストーラーの再実行か、key-add で足せます)。"
+      : "keybindings.json を読めなかったため、Ctrl+Alt+Shift+F11 の割り当てがあるか確かめられません。";
+  }
+  syncWake();
+}
+function renderWakeAll() { $("tryMsg").textContent = ""; for (const tid in WAKE_T) { W[tid].err.textContent = ""; W[tid].msg.textContent = ""; renderWake(tid); } wakeNote(); }
+function syncWake() {
+  for (const tid in WAKE_T) {
+    const t = WAKE_T[tid], w = W[tid], off = !cfg || dead;
+    w.name.disabled = off; if (w.on) w.on.disabled = off;
+    w.reset.disabled = off || (cfg && cfg[t.nameKey] === defaultName(tid) && !wakeBad[tid] && w.name.value.trim() === defaultName(tid));
+    w.rec.disabled = off || recBusy || wakeBad[tid] || (t.onKey && cfg[t.onKey] !== true);
+  }
+  $("tryWake").disabled = !cfg || dead || recBusy || Object.values(wakeBad).some(Boolean) || cfg.wakeWord !== true || (cfg.claudeWake !== true && cfg.copilotWake !== true);
+}
+function wakeNote() {
+  if (!cfg) return;
+  const names = [];
+  if (cfg.claudeWake === true) names.push("「" + cfg.wakeName + "」");
+  if (cfg.copilotWake === true) names.push("「" + cfg.copilotWakeName + "」");
+  $("wakeNote").textContent = names.length
+    ? names.join("") + "と呼びかけて話し始めます。オフにすると、マイクを常時は使いません。"
+    : "呼びかけの宛先がすべてオフなので、呼びかけでは話し始めません(マイクも常時は使いません)。";
+  const nm = names.length ? names[0] : "「名前」", st = $("wakeSteps"); st.textContent = "";
+  for (const x of ["名前を入れる。", "「試しに話す」で、反応するか確かめる。", "反応しにくいときだけ、「声で登録」で聞こえ方を足す。",
+    "画面下の「保存」を押す。音声入力が約1秒で再起動したら、VS Code を前面に戻して、" + nm.slice(0, -1) + "、〇〇して」と呼びかける(この設定画面が前面の間は反応しません)。"]) st.appendChild(mk("li", "", x));
+  $("wakeTip").textContent = (cfg.claudeWake === true ? "「" + cfg.wakeName + "、〇〇して」は Claude Code のチャット欄へ入ります。" : "")
+    + (cfg.copilotWake === true ? "「" + cfg.copilotWakeName + "、〇〇して」は VS Code の Copilot Chat へ入ります。" : "")
+    + "押して話すキーは、いつも Claude Code へ入ります。名前は4音以上で、「〇〇くん」のような形にすると、誤反応しにくくなります。";
+}
+async function register(tid) {
+  if (recBusy || !cfg) return;
+  const t = WAKE_T[tid], w = W[tid];
+  recBusy = true; syncWake();
+  const say = (text, rec) => { w.msg.textContent = ""; w.msg.classList.toggle("rec", !!rec); if (rec) w.msg.appendChild(mk("span", "recdot")); w.msg.appendChild(document.createTextNode(text)); };
+  try {
+    if (!wakePrepared) { say("準備中です。音声認識モデルを読み込んでいます(数秒かかります)…"); await api("/api/wake/prepare", {}); wakePrepared = true; }
+    const name = cfg[t.nameKey];
+    say("録音中です(マイクを使っています)。「" + name + "」とだけ言ってください。8秒以内に話し始めてください。", true);
+    const snap = {};
+    for (const k of ["wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard"]) snap[k] = cfg[k];
+    const res = await (await api("/api/wake/listen", { target: tid, config: snap })).json();
+    w.msg.classList.remove("rec");
+    if (res.status === "add") {
+      cfg[t.heardKey] = cfg[t.heardKey].concat([res.text]); tries[tid]++;
+      renderWake(tid); refreshSave();
+      const more = tries[tid] < 3 ? " 聞こえ方が変わることがあるので、あと" + (3 - tries[tid]) + "回ほど繰り返してください。" : "";
+      say("「" + res.text + "」を登録しました(保存すると反映されます)。" + more);
+    } else { say(res.message || "登録できませんでした"); }
+  } catch (e) { w.msg.classList.remove("rec"); say(e.message || "聞き取れませんでした"); }
+  finally { recBusy = false; syncWake(); }
+}
+// 保存していない名前・登録した表記のまま、1回話して本番と同じ判定を確かめる。何も登録せず、未保存の状態も変えない
+async function tryWake() {
+  if (recBusy || !cfg || cfg.wakeWord !== true || (cfg.claudeWake !== true && cfg.copilotWake !== true)) return;
+  const m = $("tryMsg");
+  recBusy = true; syncWake();
+  const say = (text, rec) => { m.textContent = ""; m.classList.toggle("rec", !!rec); if (rec) m.appendChild(mk("span", "recdot")); m.appendChild(document.createTextNode(text)); };
+  try {
+    if (!tryPrepared) { say("準備中です。音声認識モデルを読み込んでいます(数秒かかります)…"); await api("/api/wake/prepare", { main: true }); tryPrepared = true; wakePrepared = true; }
+    say("録音中です(マイクを使っています)。呼びかけから話してください。8秒以内に話し始めてください。", true);
+    const snap = {};
+    for (const k of ["wakeWord", "wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard"]) snap[k] = cfg[k];
+    const res = await (await api("/api/wake/try", { config: snap })).json();
+    m.classList.remove("rec");
+    const to = res.target ? WAKE_T[res.target].title : "";
+    if (res.status !== "ok") say(res.message || "聞き取れませんでした");
+    else if (res.result === "call") say("聞こえた文: 「" + res.text + "」 → " + to + " に反応します。送る文: 「" + res.rest + "」");
+    else if (res.result === "wait") say("聞こえた文: 「" + res.text + "」 → " + to + " に反応します。続きを待ちます(8秒以内に続きを話すと送られます)。");
+    else say(res.text ? "聞こえた文: 「" + res.text + "」 → 反応しません。" : "文字になりませんでした。反応しません。");
+  } catch (e) { m.classList.remove("rec"); say(e.message || "聞き取れませんでした"); }
+  finally { recBusy = false; syncWake(); }
+}
+$("tryWake").addEventListener("click", tryWake);
+buildWake("claude"); buildWake("copilot");
+$("pushToTalkKey").addEventListener("change", (e) => { cfg.pushToTalkKey = e.target.value; refreshSave(); });
+$("speed").addEventListener("input", (e) => { cfg.speed = Math.round(parseFloat(e.target.value) * 100) / 100; $("speedv").textContent = cfg.speed.toFixed(2) + " 倍"; refreshSave(); });
+$("volume").addEventListener("input", (e) => { cfg.volume = Math.round(parseFloat(e.target.value) * 100) / 100; $("volumev").textContent = Math.round(cfg.volume * 100) + " %"; refreshSave(); });
+$("maxChars").addEventListener("input", (e) => {
+  const n = parseInt(e.target.value, 10);
+  const ok = /^\d+$/.test(e.target.value.trim()) && n >= 50 && n <= 3000;
+  maxBad = !ok;
+  if (ok) cfg.maxChars = n;
+  $("maxerr").textContent = ok ? "" : "50〜3000 の整数を入れてください。直すまで保存できません。";
+  e.target.setAttribute("aria-invalid", ok ? "false" : "true");
+  refreshSave();
+});
+$("speakPauseMinutes").addEventListener("input", (e) => {
+  const n = parseInt(e.target.value, 10);
+  const ok = /^\d+$/.test(e.target.value.trim()) && n >= 0 && n <= 1440;
+  pauseBad = !ok;
+  if (ok) cfg.speakPauseMinutes = n;
+  $("pauseerr").textContent = ok ? "" : "0〜1440 の整数を入れてください。直すまで保存できません。";
+  e.target.setAttribute("aria-invalid", ok ? "false" : "true");
+  refreshSave();
+});
+
+$("wakeReply").addEventListener("input", (e) => {
+  const v = e.target.value.trim();
+  const ok = !BAD.test(v) && v.length <= 40;
+  replyBad = !ok;
+  if (ok) cfg.wakeReply = v;
+  $("replyerr").textContent = ok ? "" : "返事は40文字までで、[ ] < > と改行は使えません。直すまで保存できません。";
+  e.target.setAttribute("aria-invalid", ok ? "false" : "true");
+  refreshSave();
+});
+
+// ---------- 試聴 ----------
+async function play(text, voice, btn) {
+  const msg = $("playmsg"); msg.textContent = "";
+  if (!text.trim()) { msg.textContent = "試聴する文章を入れてください"; return; }
+  busy = true; syncPlay();
+  msg.textContent = "合成しています…";
+  try {
+    // 変えた値だけを送る。送らない項目は、サーバーが今の config.json の値を使う(範囲外の現在値でも試聴できる)
+    const d = cfgDiff();
+    const body = { text: text.slice(0, S.limits.previewMax), readings: readingsDiff() };
+    if (voice) body.voice = voice; else if ("voice" in d) body.voice = d.voice;
+    for (const k of ["speed", "volume"]) if (k in d) body[k] = d[k];
+    const r = await api("/api/preview", body);
+    const blob = await r.blob();
+    busy = false; syncPlay();   // 合成は終わり。再生の完了は待たない
+    if (audio) { audio.pause(); URL.revokeObjectURL(audioUrl); }
+    audioUrl = URL.createObjectURL(blob); audio = new Audio(audioUrl);
+    msg.textContent = "再生中"; audio.onended = () => { msg.textContent = ""; };
+    audio.play().catch(() => { msg.textContent = "ブラウザが再生を許可しませんでした"; });
+  } catch (e) { msg.textContent = e.message || "試聴できませんでした"; }
+  finally { busy = false; syncPlay(); }
+}
+$("play").addEventListener("click", () => play($("sample").value, null));
+
+// ---------- 辞書 ----------
+function checkEntry(k, v, allowEmptyV) {
+  if (!k.trim()) return "表記を入れてください";
+  if (!allowEmptyV && !v.trim()) return "読みを入れてください";
+  if (BAD.test(k) || BAD.test(v)) return "[ ] < > と改行は使えません";
+  if (k.trim().length > 100 || v.trim().length > 200) return "長すぎます(表記100字、読み200字まで)";
+  return "";
+}
+function setUser(k, v) {
+  k = k.trim(); v = v.trim(); const n = norm(k);
+  const d = defaults.get(n);
+  if (d && d.v === v) user.delete(n); else user.set(n, { k, v });
+}
+const composing = (e) => e.isComposing || e.keyCode === 229;   // 変換中の Enter / Escape には反応しない
+function btn(text, fn, cls, label) {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = text; if (cls) b.className = cls;
+  if (label) b.setAttribute("aria-label", label); b.addEventListener("click", fn); return b;
+}
+function cell(content) { const td = document.createElement("td"); if (typeof content === "string") td.textContent = content; else if (content) td.appendChild(content); return td; }
+function editRow(initK, initV, lockK, onOk, onCancel) {
+  const tr = document.createElement("tr");
+  const k = document.createElement("input"); k.type = "text"; k.value = initK; k.maxLength = 100; k.setAttribute("aria-label", "表記"); k.readOnly = lockK;
+  const v = document.createElement("input"); v.type = "text"; v.value = initV; v.maxLength = 200; v.setAttribute("aria-label", "読み");
+  const err = document.createElement("div"); err.className = "note"; err.setAttribute("role", "alert");
+  const act = document.createElement("td"); act.className = "act";
+  const ok = () => { const e = checkEntry(k.value, v.value, false); if (e) { err.textContent = e; return; } onOk(k.value, v.value); };
+  act.append(btn("決定", ok), btn("やめる", onCancel));
+  for (const i of [k, v]) i.addEventListener("keydown", (e) => { if (composing(e)) return; if (e.key === "Enter") ok(); if (e.key === "Escape") onCancel(); });
+  const td2 = cell(v); td2.appendChild(err);
+  tr.append(cell(k), td2, act);
+  setTimeout(() => (lockK ? v : k).focus(), 0);
+  return tr;
+}
+function renderDicts() { renderUser(); renderDefault(); }
+function renderUser() {
+  const body = $("user"); body.textContent = "";
+  let shown = 0;
+  for (const [n, e] of user) {
+    if (e.v === "" && defaults.has(n)) continue;   // 「使わない」は標準の側に出す
+    shown++;
+    if (editing === "u:" + n) { body.appendChild(editRow(e.k, e.v, false, (k, v) => { user.delete(n); setUser(k, v); editing = null; renderDicts(); refreshSave(); }, () => { editing = null; renderUser(); })); continue; }
+    const tr = document.createElement("tr");
+    const kc = cell(e.k); if (defaults.has(n)) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "標準を上書き"; kc.appendChild(t); }
+    const act = document.createElement("td"); act.className = "act";
+    const w = btn("試聴", () => play(e.k, null), "tryword", e.k + "を試聴");
+    act.append(w, btn("編集", () => { editing = "u:" + n; renderUser(); }, "", e.k + "を編集"),
+      btn("削除", () => { user.delete(n); renderDicts(); refreshSave(); }, "", e.k + "を削除"));
+    tr.append(kc, cell(e.v), act); body.appendChild(tr);
+  }
+  $("userEmpty").classList.toggle("hidden", shown > 0);
+  $("usertable").classList.toggle("hidden", shown === 0);
+  syncPlay();
+}
+function renderDefault() {
+  const body = $("default"); body.textContent = "";
+  const q = $("search").value.trim().toLowerCase();
+  $("dcount").textContent = defaults.size;
+  for (const [n, d] of defaults) {
+    if (q && !(d.k.toLowerCase().includes(q) || d.v.toLowerCase().includes(q))) continue;
+    const u = user.get(n);
+    if (editing === "d:" + n) { body.appendChild(editRow(d.k, u ? u.v : d.v, true, (k, v) => { setUser(d.k, v); editing = null; renderDicts(); refreshSave(); }, () => { editing = null; renderDefault(); })); continue; }
+    const tr = document.createElement("tr");
+    const off = u && u.v === "";
+    if (off) tr.className = "off";
+    const kc = cell(d.k);
+    if (off) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "使わない"; kc.appendChild(t); }
+    else if (u) { const t = document.createElement("span"); t.className = "tag"; t.textContent = "自分用で上書き"; kc.appendChild(t); }
+    const act = document.createElement("td"); act.className = "act";
+    if (u) act.appendChild(btn("標準に戻す", () => { user.delete(n); renderDicts(); refreshSave(); }, "", d.k + "を標準に戻す"));
+    if (!off) {
+      act.append(btn("試聴", () => play(d.k, null), "tryword", d.k + "を試聴"),
+        btn("直す", () => { editing = "d:" + n; renderDefault(); }, "", d.k + "を直す"),
+        btn("使わない", () => { user.set(n, { k: d.k, v: "" }); renderDicts(); refreshSave(); }, "", d.k + "を使わない"));
+    }
+    tr.append(kc, cell(u && !off ? u.v : d.v), act); body.appendChild(tr);
+  }
+  syncPlay();
+}
+$("search").addEventListener("input", renderDefault);
+function addEntry() {
+  const k = $("newk").value, v = $("newv").value, e = checkEntry(k, v, false);
+  $("adderr").textContent = e;
+  if (e) return;
+  setUser(k, v); $("newk").value = ""; $("newv").value = ""; $("newk").focus(); renderDicts(); refreshSave();
+}
+$("add").addEventListener("click", addEntry);
+for (const id of ["newk", "newv"]) $(id).addEventListener("keydown", (e) => { if (composing(e)) return; if (e.key === "Enter") addEntry(); });
+
+// ---------- 保存 ----------
+async function save() {
+  if (saving || !isDirty()) return;
+  saving = true; $("save").disabled = true; setStatus("保存しています…", true);
+  const body = {};
+  const c = cfgDiff(); if (Object.keys(c).length) body.config = c;
+  if (hasReadingsDiff()) body.readings = readingsDiff();
+  const wakeKeys = {}; for (const tid in WAKE_T) wakeKeys[tid] = (WAKE_T[tid].nameKey in c) || (WAKE_T[tid].heardKey in c);
+  try {
+    const r = await api("/api/save", body);
+    const res = await r.json();
+    saving = false; editing = null; load(res.state);
+    const wk = Object.values(wakeKeys).some(Boolean);
+    for (const tid in WAKE_T) if (wakeKeys[tid]) { W[tid].savedText = "保存しました。VS Code を前面に戻してから呼びかけてください(この画面が前面の間は反応しません)。"; renderWake(tid); }
+    setStatus("保存しました。次の返答から反映されます。" + (wk ? "呼びかけは、VS Code を前面に戻してからお使いください。" : ""), true);
+    setTimeout(() => { if ($("status").textContent.startsWith("保存しました")) { setStatus("", false); refreshSave(); } }, 6000);
+  } catch (e) {
+    saving = false; setStatus("保存できませんでした: " + e.message, true); refreshSave();
+  }
+}
+$("save").addEventListener("click", save);
+document.addEventListener("input", () => { if ($("status").dataset.keep && isDirty()) setStatus("", false); refreshSave(); });
+
+// ---------- 起動、読み上げサーバーの確認 ----------
+async function start() {
+  if (!token) { banner("err", "この画面は直接開けません。スタートメニューの「音声チャットの設定」から開いてください。"); return; }
+  try { await alive(false); load(await (await api("/api/state")).json()); }
+  catch (e) { if (!dead) banner("err", e.message); }
+  setInterval(async () => { if (dead || !S) return; try { renderTts(await (await api("/api/tts")).json()); } catch (e) {} }, 5000);
+}
+start();
+</script>
+</body>
+</html>

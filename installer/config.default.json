@@ -1,0 +1,37 @@
+{
+  "speak": true,
+  "speakProgress": false,
+  "ttsUrl": "http://127.0.0.1:8088/v1/audio/speech",
+  "voice": "claude",
+  "speed": 1.8,
+  "volume": 0.3,
+  "numSteps": 12,
+  "trimTail": true,
+  "maxChars": 400,
+  "speakPauseMinutes": 30,
+
+  "pushToTalkKey": "right ctrl",
+  "autoSend": true,
+
+  "wakeWord": true,
+  "wakeName": "クロード君",
+  "wakeWords": [
+    "(?:蔵|[くクぐグプブ])?[ろロ][ーうウ]?[どドとト人]\\s*(?:くん|君|クン|クーン)",
+    "(?:蔵人|九郎)(?:くん|君)",
+    "Claude\\s*(?:くん|君|クン|クーン)"
+  ],
+  "notWakeWords": ["黒田", "くろだ", "クロダ", "くらと", "クラト"],
+  "copilotWakeName": "コパイロット君",
+  "copilotWakeWords": ["[コゴポ]パイロ[ッっ]?[トド]\\s*(?:(?:くん|君|クン|クーン)(?!ん?\\s*(?:という|とは|は(?!い|じ|や|ず)|が(?!ん)))|[くク]\\s*$)"],
+  "wakePrompt": "クロード君、お願いします。",
+  "wakeHeard": [],
+  "claudeWake": true,
+  "copilotWake": true,
+  "copilotWakeHeard": [],
+  "wakeModel": "parakeet-ja",
+  "wakeReply": "はい、なんでしょう。",
+
+  "sttModel": "parakeet-ja",
+  "sttThreads": 4,
+  "sttPrompt": "Claude Code、VSCode、Python、GitHubを使った開発の会話です。"
+}

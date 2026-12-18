@@ -1,0 +1,24 @@
+# 環境・キャッシュ
+.venv/
+__pycache__/
+*.pyc
+
+# 大きいもの・外から取得するもの(インストーラーが取得する)
+voice/models/
+tts-server/
+
+# 作ったもの
+dist/
+
+# ログ(認識した発話が入る)
+*.log
+
+# 自分用の設定(配布の初期値は installer/config.default.json)
+voice/config.json
+voice/readings.json
+
+# ローカル設定
+.claude/settings.local.json
+
+# 動作中に作られる状態ファイル
+voice/.*
