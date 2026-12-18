@@ -397,11 +397,11 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 
 ### 読み上げ
 
-- **フック:** `~/.copilot/hooks/vscalude-voice.json`。Copilot は `~/.claude/settings.json` を既定では読まない(`chat.useClaudeHooks` が既定で `false`)。`true` にしても、Copilot の Stop には返答の文面がないので `speak.py` では読み上げられない。
+- **フック:** `~/.copilot/hooks/vscode-voice-chat.json`。Copilot は `~/.claude/settings.json` を既定では読まない(`chat.useClaudeHooks` が既定で `false`)。`true` にしても、Copilot の Stop には返答の文面がないので `speak.py` では読み上げられない。
 - **返答の取り出し:** 入力の `transcript_path`(`%APPDATA%\Code\User\workspaceStorage\<id>\GitHub.copilot-chat\transcripts\*.jsonl`)から、最後の `user.message` より後の、ツール呼び出しを伴わない最後の `assistant.message` を読む。書き出しが遅れていれば最大2秒待つ。なければ読み上げず、`voice.log` に残す(文面は書かない)。
 - **切り離し:** Copilot はフックの標準出力が閉じるまで待つので、読み上げは別プロセスに任せる。フックは約0.5秒で終わる。
 - **対象:** `~/.copilot/hooks` はターミナルの Copilot CLI も読むため、`transcript_path` に `GitHub.copilot-chat` がなければ何もしない。
-- **止め方:** `~/.copilot/hooks/vscalude-voice.json` を消す。
+- **止め方:** `~/.copilot/hooks/vscode-voice-chat.json` を消す。
 
 ### 制限
 
