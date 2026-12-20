@@ -564,3 +564,14 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 - **声のIDを `claude` から `default` に変更:** `tts-server/voices/claude_0〜2.wav` を `default_0〜2.wav` に、`voices.json` のキーを `default` に、`.env` の `IRODORI_DEFAULT_VOICE` を `default` にした。設定の `voice` が `claude` のときは `default` として扱う(`common.load_config` で読み替えるので、読み上げ、設定画面、返事の声のすべてに効く)。インストーラーは、`config.json` の値を `default` に書き換え、その場で更新する場合は `voices.json` と見本の wav も入れ替える。サーバーへは設定の `voice` をそのまま渡す(`speak.synthesize` の `voice`)。
 - **ガイド:** `導入と使い方ガイド.pdf` は、元の Claude Docs の文書(「音声チャット(vscode-voice-chat) 導入と使い方ガイド」)で名前を新しくし、「更新」に旧名からの移行を1文足して、A4 で書き出し直した。旧名は、その移行の文にだけ残る。
 - **未確認:** 実機での移行(旧版が入ったPCに新しい zip を入れる流れ)。
+
+## 読み上げの電力調整を切る(2026-12-20)
+
+読み上げサーバーの合成が遅かったので、原因を調べて直した。
+
+- **原因:** `start.py` の管理プロセスが起動するサーバーは、ウィンドウのない裏方のプロセスなので、Windows 11 の電力調整(EcoQoS / Power Throttling)の対象になる。PowerShell から自分で起動したサーバーは、1文あたり約1.05秒だった。
+- **測定(16文×2回、12ステップ、1文あたりの平均):** 既定は 1.28〜1.61秒。外から `SetProcessInformation`(`ProcessPowerThrottling`、`ControlMask` = `EXECUTION_SPEED` | `IGNORE_TIMER_RESOLUTION`、`StateMask` = 0)で電力調整を切ると 1.14〜1.17秒。切る、戻す、切るで再現した。約3割の差。
+- **`IRODORI_SDPA_CUDNN=0`:** cuDNN を注意機構から外し、文の長さが変わるたびの計算準備をやめる。平均は変わらないが、最も遅い文が 1.4〜1.5秒から 1.1〜1.2秒程度に減った。サーバーの `.env` に書いても効かない。pydantic-settings が設定オブジェクトに読むだけで `os.environ` に入らず、ライブラリ(`irodori_tts/attention.py`)は `os.environ` を見るため。だから `.env` は変えず、子の環境変数で渡す。
+- **変更(`voice/start.py`):** tts-server の子の `env` に `IRODORI_SDPA_CUDNN=0` を足した。tts-server の spec に `unthrottle` の印を付け、起動から60秒のあいだ、管理ループの毎秒の処理で、ランチャーの python.exe とその子孫すべて(実体は孫として少し遅れて現れる)の電力調整を切る(`Child.unthrottle`、`disable_power_throttling`)。適用した pid は覚えて繰り返さない。失敗はログに一度残すだけで止めない。listen.py には当てない。
+- **確かめたこと:** 管理プロセスを止めて起動し直し、8088 で応答したあと、実体の python.exe の `ControlMask` が 5、`StateMask` が 0 になっていた。12ステップの平均は 1.20秒と 1.16秒(最大 1.39秒、最小 1.00秒)。10ステップは 1.11秒と 1.19秒。
+- **未確認:** 起動のたびに必ず当たるか(今回の1回のみ)。サーバーが落ちて再起動したときの動作。配布版(別のインストール先)での動作。

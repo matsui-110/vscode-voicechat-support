@@ -83,6 +83,55 @@ def process_names():
     return names
 
 
+def process_parents():
+    """全プロセスの {pid: 親pid}。"""
+    snap = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    table = {}
+    if not snap or snap == H(-1).value:
+        return table
+    entry = ProcessEntry()
+    entry.dwSize = ctypes.sizeof(ProcessEntry)
+    ok = kernel32.Process32FirstW(snap, ctypes.byref(entry))
+    while ok:
+        table[entry.th32ProcessID] = entry.th32ParentProcessID
+        ok = kernel32.Process32NextW(snap, ctypes.byref(entry))
+    kernel32.CloseHandle(snap)
+    return table
+
+
+def descendants(pid):
+    table = process_parents()
+    found, todo = [], [pid]
+    while todo:
+        cur = todo.pop()
+        for p, parent in table.items():
+            if parent == cur and p not in found and p != pid:
+                found.append(p)
+                todo.append(p)
+    return found
+
+
+class PowerThrottlingState(ctypes.Structure):
+    _fields_ = [("Version", wintypes.ULONG), ("ControlMask", wintypes.ULONG), ("StateMask", wintypes.ULONG)]
+
+
+kernel32.SetProcessInformation.argtypes = [H, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+
+
+def disable_power_throttling(pid):
+    """プロセスの電力調整(EcoQoS)を切る。失敗すれば OSError を投げる。"""
+    h = kernel32.OpenProcess(0x0200, False, pid)  # PROCESS_SET_INFORMATION
+    if not h:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        # ProcessPowerThrottling=4。EXECUTION_SPEED(1) と IGNORE_TIMER_RESOLUTION(4) を、調整しない(StateMask=0)に固定する
+        st = PowerThrottlingState(1, 0x1 | 0x4, 0)
+        if not kernel32.SetProcessInformation(h, 4, ctypes.byref(st), ctypes.sizeof(st)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    finally:
+        kernel32.CloseHandle(h)
+
+
 def image_name(pid):
     h = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
     if not h:
@@ -132,7 +181,9 @@ def settings(test_file):
     # 配布版で読み上げを入れなかった場合は、サーバーの環境がない。入れないと起動に失敗し続ける
     srv_py = srv / ".venv" / "Scripts" / "python.exe"
     if srv_py.exists():
-        env = {"HF_HOME": str(ROOT / "tts-server" / "hf"), "PYTHONUTF8": "1"}
+        # IRODORI_SDPA_CUDNN=0 は、文の長さが変わるたびの cuDNN の計算準備をやめさせる。サーバーの .env に書いても
+        # 設定オブジェクトに読まれるだけで os.environ に入らず、ライブラリに届かないので、ここで渡す
+        env = {"HF_HOME": str(ROOT / "tts-server" / "hf"), "PYTHONUTF8": "1", "IRODORI_SDPA_CUDNN": "0"}
         # 配布版(インストーラーがモデルを取得した印がある)は、起動のたびに main を確認して版が動かないよう、
         # キャッシュだけを使う。印がない環境(開発元)は、キャッシュがなくても起動できるよう、今までどおり
         if (ROOT / ".install" / "tts-models.done").exists():
@@ -140,7 +191,8 @@ def settings(test_file):
         s["children"].append(
             {"name": "tts-server", "cmd": [str(srv_py), "-m", "irodori_openai_tts"],
              "cwd": str(srv), "env": env,
-             "log": str(HERE / "tts-server.log"), "busy_port": TTS_PORT, "watch": [], "config_restart": False})
+             "log": str(HERE / "tts-server.log"), "busy_port": TTS_PORT, "watch": [], "config_restart": False,
+             "unthrottle": True})
     if test_file:
         s.update(json.loads(Path(test_file).read_text(encoding="utf-8-sig")))
     return s
@@ -245,6 +297,20 @@ class Child:
         self.fails = 0
         self.next_try = 0.0
         self.watch = {p: mtime(p) for p in spec.get("watch", [])}
+        self.throttle_done = set()  # 電力調整を切った pid
+
+    def unthrottle(self, mlog):
+        """裏方のプロセスは電力調整で遅くなる(合成が約3割)。ランチャーと、遅れて現れる子孫の実体に、起動後60秒だけ当てる。"""
+        if not self.spec.get("unthrottle") or not self.proc or time.time() - self.started > 60:
+            return
+        for pid in [self.proc.pid] + descendants(self.proc.pid):
+            if pid in self.throttle_done:
+                continue
+            self.throttle_done.add(pid)
+            try:
+                disable_power_throttling(pid)
+            except OSError as e:
+                mlog(f"start.py: {self.spec['name']} の電力調整を切れません(PID {pid}): {e!r}")
 
     def busy(self):
         s = self.spec
@@ -361,10 +427,13 @@ def run(test_file):
                         continue
                     try:
                         c.start()
+                        c.throttle_done.clear()
                     except Exception as e:
                         mlog(f"start.py: {c.spec['name']} を起動できません: {e!r}")
                         c.fails += 1
                         c.next_try = now + min(s["retry_seconds"] * 2 ** (c.fails - 1), s["retry_max_seconds"])
+            for c in children:
+                c.unthrottle(mlog)
             time.sleep(1 if not s.get("tick") else s["tick"])
     finally:
         for c in children:
