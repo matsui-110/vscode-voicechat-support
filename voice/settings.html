@@ -120,6 +120,8 @@ ol.steps li { margin: 2px 0; }
       <select id="numSteps"></select>
     </div>
     <p class="note">少ないほど早く話し始めます。多いほど音が安定しますが、合成に時間がかかります。</p>
+    <div class="row"><label class="name" for="ttsHighPerformance">読み上げサーバーを高速モードで動かす</label><input type="checkbox" id="ttsHighPerformance"></div>
+    <p class="note">Windows の省電力の仕組み(電力調整)から外して、合成を速くします。ノート PC でバッテリーを長持ちさせたいときは切ってください。保存するとすぐに効きます。</p>
     <div class="row">
       <label class="name" for="maxChars">長さの目安</label>
       <input type="number" id="maxChars" class="short" min="50" max="3000" step="50">
@@ -195,7 +197,7 @@ ol.steps li { margin: 2px 0; }
 <script nonce="__NONCE__">
 "use strict";
 const $ = (id) => document.getElementById(id);
-const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "numSteps", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
+const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
   "wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard", "wakeReply"];
 const BAD = /[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]/;
 const norm = (k) => k.toLowerCase().replace(/\s+/g, " ");
@@ -210,7 +212,7 @@ let cfgOrig = null, cfg = null;   // 設定(保存済み、いま)
 let userOrig = new Map(), user = new Map();   // 自分用の辞書: 正規化した表記 -> {k, v}
 let defaults = new Map();
 // config.json に項目がないときの表示用(触らない限り保存しない)。読む側が必須にしている項目は、配布の初期値に合わせる
-const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, numSteps: 12, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
+const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, numSteps: 12, ttsHighPerformance: true, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
   wakeName: "クロード君", wakeHeard: [], claudeWake: true, copilotWake: true, copilotWakeName: "コパイロット君", copilotWakeHeard: [], wakeReply: "はい、なんでしょう。" };
 const KEY_LABELS = { "right ctrl": "右 Ctrl", "right shift": "右 Shift", "right alt": "右 Alt", "pause": "Pause", "scroll lock": "Scroll Lock", "f13": "F13" };
 let maxBad = false, pauseBad = false, replyBad = false, busy = false;
@@ -315,6 +317,7 @@ function renderCfg() {
   if (!cfg) return;
   $("speak").checked = cfg.speak === true;
   $("speakProgress").checked = cfg.speakProgress === true;
+  $("ttsHighPerformance").checked = cfg.ttsHighPerformance !== false;
   // 範囲外の値でも、触るまでは書き換えない。画面の表示だけ範囲に収める
   $("speed").value = cfg.speed; $("speedv").textContent = Number(cfg.speed).toFixed(2) + " 倍";
   $("volume").value = cfg.volume; $("volumev").textContent = Math.round(Number(cfg.volume) * 100) + " %";
@@ -367,6 +370,7 @@ function syncPlay() {
 // ---------- 設定の入力 ----------
 $("speak").addEventListener("change", (e) => { cfg.speak = e.target.checked; refreshSave(); });
 $("speakProgress").addEventListener("change", (e) => { cfg.speakProgress = e.target.checked; refreshSave(); });
+$("ttsHighPerformance").addEventListener("change", (e) => { cfg.ttsHighPerformance = e.target.checked; refreshSave(); });
 $("autoSend").addEventListener("change", (e) => { cfg.autoSend = e.target.checked; refreshSave(); });
 $("wakeWord").addEventListener("change", (e) => { cfg.wakeWord = e.target.checked; syncWake(); refreshSave(); });
 

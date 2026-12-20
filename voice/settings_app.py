@@ -45,7 +45,7 @@ VOICE_LABELS = {
 }
 # サーバーが [ ] < > を話し方のタグと解釈するため、読みには使わせない
 BAD_READING = re.compile(r"[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]")
-EDITABLE = ("speak", "speakProgress", "voice", "speed", "volume", "numSteps", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord", "wakeReply") + wake.WAKE_KEYS
+EDITABLE = ("speak", "speakProgress", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord", "wakeReply") + wake.WAKE_KEYS
 LISTEN_WAIT = 8       # 声で登録: 話し始めるまで待つ秒数
 LISTEN_STALL = 3      # マイクから音が届かないまま、これだけ待ったら止める
 
@@ -220,7 +220,7 @@ def validate_config_updates(upd, voices):
     for k, v in upd.items():
         if k not in EDITABLE:
             raise ApiError(400, f"変更できない項目です: {k}")
-        if k in ("speak", "speakProgress", "autoSend", "wakeWord", "claudeWake", "copilotWake"):
+        if k in ("speak", "speakProgress", "ttsHighPerformance", "autoSend", "wakeWord", "claudeWake", "copilotWake"):
             ok = isinstance(v, bool)
         elif k in ("wakeName", "copilotWakeName"):
             ok = isinstance(v, str)

@@ -22,7 +22,7 @@ MANAGER_MUTEX = "vscalude-voice-manager"
 LISTEN_MUTEX = "vscalude-voice-listen"  # listen.py が二重起動を防ぐのに使う名前
 TTS_PORT = 8088
 # 読み上げだけに効く項目。これだけが変わったときは listen.py を再起動しない
-SPEAK_KEYS = {"speak", "speakProgress", "ttsUrl", "voice", "speed", "volume", "numSteps", "trimTail", "maxChars", "speakPauseMinutes"}
+SPEAK_KEYS = {"speak", "speakProgress", "ttsUrl", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "trimTail", "maxChars", "speakPauseMinutes"}
 
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200
@@ -118,14 +118,15 @@ class PowerThrottlingState(ctypes.Structure):
 kernel32.SetProcessInformation.argtypes = [H, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
 
 
-def disable_power_throttling(pid):
-    """プロセスの電力調整(EcoQoS)を切る。失敗すれば OSError を投げる。"""
+def set_power_throttling(pid, off):
+    """プロセスの電力調整(EcoQoS)を、切る(off=True)か、システムの既定に戻す。失敗すれば OSError を投げる。"""
     h = kernel32.OpenProcess(0x0200, False, pid)  # PROCESS_SET_INFORMATION
     if not h:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
-        # ProcessPowerThrottling=4。EXECUTION_SPEED(1) と IGNORE_TIMER_RESOLUTION(4) を、調整しない(StateMask=0)に固定する
-        st = PowerThrottlingState(1, 0x1 | 0x4, 0)
+        # ProcessPowerThrottling=4。切るときは EXECUTION_SPEED(1) と IGNORE_TIMER_RESOLUTION(4) を、調整しない(StateMask=0)に固定する。
+        # 既定に戻すときは ControlMask=0 で、プロセスの指定を外してシステムに任せる
+        st = PowerThrottlingState(1, (0x1 | 0x4) if off else 0, 0)
         if not kernel32.SetProcessInformation(h, 4, ctypes.byref(st), ctypes.sizeof(st)):
             raise ctypes.WinError(ctypes.get_last_error())
     finally:
@@ -299,18 +300,21 @@ class Child:
         self.watch = {p: mtime(p) for p in spec.get("watch", [])}
         self.throttle_done = set()  # 電力調整を切った pid
 
-    def unthrottle(self, mlog):
-        """裏方のプロセスは電力調整で遅くなる(合成が約3割)。ランチャーと、遅れて現れる子孫の実体に、起動後60秒だけ当てる。"""
-        if not self.spec.get("unthrottle") or not self.proc or time.time() - self.started > 60:
+    def unthrottle(self, mlog, high, force=False):
+        """裏方のプロセスは電力調整で遅くなる(合成が約3割)。設定が高速モードのとき、ランチャーと、遅れて現れる子孫の実体の
+        電力調整を、起動後60秒だけ切る。force は設定の切り替え直後で、時間に関係なく今いる全員に当てる(切ると既定に戻す)。"""
+        if not self.spec.get("unthrottle") or not self.proc or self.proc.poll() is not None:
+            return
+        if not force and (not high or time.time() - self.started > 60):
             return
         for pid in [self.proc.pid] + descendants(self.proc.pid):
-            if pid in self.throttle_done:
+            if pid in self.throttle_done and not force:
                 continue
             self.throttle_done.add(pid)
             try:
-                disable_power_throttling(pid)
+                set_power_throttling(pid, high)
             except OSError as e:
-                mlog(f"start.py: {self.spec['name']} の電力調整を切れません(PID {pid}): {e!r}")
+                mlog(f"start.py: {self.spec['name']} の電力調整を変えられません(PID {pid}): {e!r}")
 
     def busy(self):
         s = self.spec
@@ -375,6 +379,15 @@ def run(test_file):
         applied = listen_part(read_cfg())
     except Exception:
         applied = None
+    def read_high(cfg):
+        v = cfg.get("ttsHighPerformance", True)  # 項目がなければ高速モード
+        return v if isinstance(v, bool) else None
+
+    try:
+        high = read_high(read_cfg())
+    except Exception:
+        high = None
+    high = True if high is None else high  # 読めないときの起動時は、既定どおり高速モード
     cfg_seen, cfg_changed, cfg_pending, cfg_warned = mtime(s["config"]), 0.0, False, False
     absent_since = None
     try:
@@ -392,13 +405,18 @@ def run(test_file):
             if m != cfg_seen:
                 cfg_seen, cfg_changed, cfg_pending, cfg_warned = m, now, True, False
             restart_listen = False
+            high_changed = False
             if cfg_pending and now - cfg_changed >= 1:
                 try:
-                    new = listen_part(read_cfg())
+                    full = read_cfg()
+                    new = listen_part(full)
                     cfg_pending = False
                     if applied is not None and new != applied:
                         restart_listen = True
                     applied = new
+                    h = read_high(full)
+                    if h is not None and h != high:  # 壊れた値のときは今のまま
+                        high, high_changed = h, True
                 except Exception as e:
                     if not cfg_warned:
                         mlog(f"start.py: config.json が読めないため、直るまで再起動しません: {e!r}")
@@ -433,7 +451,7 @@ def run(test_file):
                         c.fails += 1
                         c.next_try = now + min(s["retry_seconds"] * 2 ** (c.fails - 1), s["retry_max_seconds"])
             for c in children:
-                c.unthrottle(mlog)
+                c.unthrottle(mlog, high, force=high_changed)
             time.sleep(1 if not s.get("tick") else s["tick"])
     finally:
         for c in children:

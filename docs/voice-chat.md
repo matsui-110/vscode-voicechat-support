@@ -44,7 +44,7 @@ Copilot Chat にも話しかけられる。「コパイロット君、〇〇し�
 
 ## 設定(`voice/config.json`)
 
-設定画面(`voice/settings_app.py`、下の「設定画面」)か、このファイルの直接編集で変える。保存すれば反映される。読み上げの項目は次の返答から。音声入力の項目は、管理プロセスが1秒ほどで `listen.py` だけを再起動する(`listen.py` の更新も同じ)。読み上げだけの項目(`speak` `speakProgress` `ttsUrl` `voice` `speed` `volume` `numSteps` `trimTail` `maxChars` `speakPauseMinutes`)では再起動しない。JSON が壊れている間は再起動せず、直ると反映する。
+設定画面(`voice/settings_app.py`、下の「設定画面」)か、このファイルの直接編集で変える。保存すれば反映される。読み上げの項目は次の返答から。音声入力の項目は、管理プロセスが1秒ほどで `listen.py` だけを再起動する(`listen.py` の更新も同じ)。読み上げだけの項目(`speak` `speakProgress` `ttsUrl` `voice` `speed` `volume` `numSteps` `ttsHighPerformance` `trimTail` `maxChars` `speakPauseMinutes`)では再起動しない。JSON が壊れている間は再起動せず、直ると反映する。
 
 | 項目 | 内容 |
 |---|---|
@@ -55,6 +55,7 @@ Copilot Chat にも話しかけられる。「コパイロット君、〇〇し�
 | `speed` | 最終的な話す速さ。1.0 が標準。サーバーには1.5まで渡し、超えた分は声の高さを変えない時間伸縮で補う |
 | `volume` | 読み上げの音量。0〜1(省略時は1)。Windows 全体の音量は変えない |
 | `numSteps` | 合成のステップ数。上げると話し始めが遅くなる。項目を消すとサーバー側の既定(量子化版は40)。設定画面では 10 / 12 / 16 / 24 / 40 から選ぶ(手で書いた別の値は選択肢に足して表示する)。保存できるのは4〜60の整数 |
+| `ttsHighPerformance` | 読み上げサーバーを高速モード(Windows の電力調整から外す)で動かすか。既定は `true`。項目がなければ `true`、真偽値以外のときは今の状態のまま。保存するとサーバーを再起動せずにすぐ効く(`true` で調整を切り、`false` で Windows の既定に戻す)。「読み上げの電力調整を切る」を参照 |
 | `trimTail` | 語尾の途切れ対策(下記)を使う。v5・v4.1とも `true` 向き |
 | `maxChars` | 読み上げる文字数の目安。超えた分は省略する |
 | `speakPauseMinutes` | 声で読み上げを止めてから、自動で戻るまでの分(初期値 30、0〜1440 の整数)。0 なら「読み上げ再開」と言うまで戻らない。項目がなければ 30 |
@@ -343,7 +344,7 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 ### 仕組み
 
 - **サーバー:** `voice/settings_app.py`。`ThreadingHTTPServer` で `127.0.0.1` のポート0(空きを自動選択)に待ち受け、既定のブラウザで `http://127.0.0.1:ポート/#t=トークン` を開く。画面は `voice/settings.html` の1ファイル(外部の読み込みなし、明暗どちらの配色にも対応、幅の狭い画面でも崩れない、キーボードで操作できる)。利用者が入れた文字は `textContent` で出す。
-- **画面で扱う項目:** `speak` `speakProgress` `voice` `speed`(0.7〜2.0)`volume`(0〜1)`maxChars`(50〜3000)`speakPauseMinutes`(0〜1440 の整数。読み上げの区分の「声で止めたとき」。不正な値は保存できず、直すまで保存ボタンが効かない)`pushToTalkKey`(`common.KEYS`)`autoSend` `wakeWord` `wakeReply`(40文字まで、`[ ] < >` と改行は不可。空は可)と、呼びかけの `wakeName` `wakeHeard` `copilotWake` `copilotWakeName` `copilotWakeHeard`(下の「呼びかけの変更と入力先の切り替え」)。`wakeWords` などの派生値は画面から受け付けない。サーバー側でも型と範囲を検証し、それ以外の項目は受け付けない。今の値が範囲外でも、触らない限り書き換えない(画面は、変えた項目だけを送る)。`config.json` に項目がないときの画面の表示は、画面の既定値(`speak` 有効、`voice` `claude`、`speed` 1.0、`volume` 1.0、`maxChars` 400、`pushToTalkKey` `right ctrl`、`autoSend` と `wakeWord` 有効)にし、触らない限り保存しない(`speak.py` の `volume` の既定は 1.0。それ以外は、読む側が必須にしているので、配布の初期値に合わせた)。押して話すキーは「右 Ctrl」などと表示し、保存する値は `right ctrl` のまま。長さの目安に範囲外の値を入れると、欄の近くに理由を出し、直すまで保存できない。
+- **画面で扱う項目:** `speak` `speakProgress` `voice` `speed`(0.7〜2.0)`volume`(0〜1)`numSteps`(4〜60の整数。画面は10 / 12 / 16 / 24 / 40から選ぶ)`ttsHighPerformance`(真偽値。読み上げサーバーの高速モード。保存するとすぐ効く。「読み上げの電力調整を切る」)`maxChars`(50〜3000)`speakPauseMinutes`(0〜1440 の整数。読み上げの区分の「声で止めたとき」。不正な値は保存できず、直すまで保存ボタンが効かない)`pushToTalkKey`(`common.KEYS`)`autoSend` `wakeWord` `wakeReply`(40文字まで、`[ ] < >` と改行は不可。空は可)と、呼びかけの `wakeName` `wakeHeard` `copilotWake` `copilotWakeName` `copilotWakeHeard`(下の「呼びかけの変更と入力先の切り替え」)。`wakeWords` などの派生値は画面から受け付けない。サーバー側でも型と範囲を検証し、それ以外の項目は受け付けない。今の値が範囲外でも、触らない限り書き換えない(画面は、変えた項目だけを送る)。`config.json` に項目がないときの画面の表示は、画面の既定値(`speak` 有効、`voice` `claude`、`speed` 1.0、`volume` 1.0、`maxChars` 400、`pushToTalkKey` `right ctrl`、`autoSend` と `wakeWord` 有効)にし、触らない限り保存しない(`speak.py` の `volume` の既定は 1.0。それ以外は、読む側が必須にしているので、配布の初期値に合わせた)。押して話すキーは「右 Ctrl」などと表示し、保存する値は `right ctrl` のまま。長さの目安に範囲外の値を入れると、欄の近くに理由を出し、直すまで保存できない。
 - **config.json の書き換え:** 文章として対象の値だけを置き換える(他の項目、並び、空行、1行の配列、BOM、改行コードはそのまま)。項目がなければ最後に足す。書いた後の内容を JSON として検証し、同じフォルダの一時ファイルから `os.replace` で置き換える(拒否されたら短く再試行)。壊れていれば上書きせず、画面に出す。`start.py` が `config.json` の更新時刻を見るが、読み上げだけの項目なら `listen.py` は再起動しない。
 - **辞書:** 保存は差分(追加・変更・削除)で行い、サーバーが `readings.json` を読み直して当てる。標準と同じ表記・同じ読みになる項目は自分用に残さない。`readings.json` に正規化すると同じになる表記が複数あるときは、読み上げ(`merge_readings`)も画面の一覧(`readings_view`)も後のものが勝つ。`apply_diff` は、差分に関係のない重複はそのまま残す。標準の項目を「使わない」にすると、自分用に読みが空の項目を足す。読みには `[` `]` `<` `>` とその全角、改行を使わせない(サーバーが話し方のタグと解釈するため)。表記の空も認めない。壊れた `readings.json` は上書きしない。
 - **声の一覧:** `tts-server/voices/` を直接読んで作るので、読み上げサーバーが止まっていても出る。ファイル名が声のID。声の選択はラジオボタンで、選んでも一覧を作り直さない(矢印キーで続けて選べる)。辞書の入力欄は、日本語入力の変換中(`isComposing` か `keyCode` 229)の Enter / Escape に反応しない。`voices.json` の別名(`claude`)は「標準の声(claude)」として出し、それが参照する `claude_0〜2` は出さない。表示名は `settings_app.py` の中(`VOICE_LABELS`)にあり、ないものはIDをそのまま出す。利用者が置いた音声ファイルも出る。
@@ -572,6 +573,7 @@ zip の最上位は、利用者が触るもの(`導入と使い方ガイド.pdf`
 - **原因:** `start.py` の管理プロセスが起動するサーバーは、ウィンドウのない裏方のプロセスなので、Windows 11 の電力調整(EcoQoS / Power Throttling)の対象になる。PowerShell から自分で起動したサーバーは、1文あたり約1.05秒だった。
 - **測定(16文×2回、12ステップ、1文あたりの平均):** 既定は 1.28〜1.61秒。外から `SetProcessInformation`(`ProcessPowerThrottling`、`ControlMask` = `EXECUTION_SPEED` | `IGNORE_TIMER_RESOLUTION`、`StateMask` = 0)で電力調整を切ると 1.14〜1.17秒。切る、戻す、切るで再現した。約3割の差。
 - **`IRODORI_SDPA_CUDNN=0`:** cuDNN を注意機構から外し、文の長さが変わるたびの計算準備をやめる。平均は変わらないが、最も遅い文が 1.4〜1.5秒から 1.1〜1.2秒程度に減った。サーバーの `.env` に書いても効かない。pydantic-settings が設定オブジェクトに読むだけで `os.environ` に入らず、ライブラリ(`irodori_tts/attention.py`)は `os.environ` を見るため。だから `.env` は変えず、子の環境変数で渡す。
-- **変更(`voice/start.py`):** tts-server の子の `env` に `IRODORI_SDPA_CUDNN=0` を足した。tts-server の spec に `unthrottle` の印を付け、起動から60秒のあいだ、管理ループの毎秒の処理で、ランチャーの python.exe とその子孫すべて(実体は孫として少し遅れて現れる)の電力調整を切る(`Child.unthrottle`、`disable_power_throttling`)。適用した pid は覚えて繰り返さない。失敗はログに一度残すだけで止めない。listen.py には当てない。
+- **変更(`voice/start.py`):** tts-server の子の `env` に `IRODORI_SDPA_CUDNN=0` を足した。tts-server の spec に `unthrottle` の印を付け、起動から60秒のあいだ、管理ループの毎秒の処理で、ランチャーの python.exe とその子孫すべて(実体は孫として少し遅れて現れる)の電力調整を切る(`Child.unthrottle`、`set_power_throttling`)。適用した pid は覚えて繰り返さない。失敗はログに一度残すだけで止めない。listen.py には当てない。
 - **確かめたこと:** 管理プロセスを止めて起動し直し、8088 で応答したあと、実体の python.exe の `ControlMask` が 5、`StateMask` が 0 になっていた。12ステップの平均は 1.20秒と 1.16秒(最大 1.39秒、最小 1.00秒)。10ステップは 1.11秒と 1.19秒。
+- **設定で切り替える(`ttsHighPerformance`):** 設定画面の「読み上げサーバーを高速モードで動かす」(ノート PC でバッテリーを持たせたいときに切る)。既定は `true`(項目がなければ `true`)。起動時と起動後60秒は、この値に従う(`true` なら切る、`false` なら何もしない)。管理プロセスは `config.json` の更新を見て、値が変わったらサーバーを再起動せず、動いているランチャーと子孫すべてへすぐ当てる(`true` は電力調整を切る、`false` は `ControlMask` 0 でシステムの既定に戻す)。値が真偽値でない、または JSON が壊れているときは今の状態のまま。`listen.py` は再起動しない(`SPEAK_KEYS`)。導入済みの `config.json` は更新で上書きされず項目も足されないが、項目がなければ `true` として動くので、動作は変わらない。
 - **未確認:** 起動のたびに必ず当たるか(今回の1回のみ)。サーバーが落ちて再起動したときの動作。配布版(別のインストール先)での動作。
