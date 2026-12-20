@@ -116,6 +116,11 @@ ol.steps li { margin: 2px 0; }
     </div>
     <p class="note">音量はこの読み上げだけの大きさです。Windows 全体の音量は変わりません。</p>
     <div class="row">
+      <label class="name" for="numSteps">合成のステップ数</label>
+      <select id="numSteps"></select>
+    </div>
+    <p class="note">少ないほど早く話し始めます。多いほど音が安定しますが、合成に時間がかかります。</p>
+    <div class="row">
       <label class="name" for="maxChars">長さの目安</label>
       <input type="number" id="maxChars" class="short" min="50" max="3000" step="50">
       <span class="note">文字。これを超えた分は省略します。</span>
@@ -190,7 +195,7 @@ ol.steps li { margin: 2px 0; }
 <script nonce="__NONCE__">
 "use strict";
 const $ = (id) => document.getElementById(id);
-const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
+const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "numSteps", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
   "wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard", "wakeReply"];
 const BAD = /[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]/;
 const norm = (k) => k.toLowerCase().replace(/\s+/g, " ");
@@ -205,7 +210,7 @@ let cfgOrig = null, cfg = null;   // 設定(保存済み、いま)
 let userOrig = new Map(), user = new Map();   // 自分用の辞書: 正規化した表記 -> {k, v}
 let defaults = new Map();
 // config.json に項目がないときの表示用(触らない限り保存しない)。読む側が必須にしている項目は、配布の初期値に合わせる
-const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
+const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, numSteps: 12, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
   wakeName: "クロード君", wakeHeard: [], claudeWake: true, copilotWake: true, copilotWakeName: "コパイロット君", copilotWakeHeard: [], wakeReply: "はい、なんでしょう。" };
 const KEY_LABELS = { "right ctrl": "右 Ctrl", "right shift": "右 Shift", "right alt": "右 Alt", "pause": "Pause", "scroll lock": "Scroll Lock", "f13": "F13" };
 let maxBad = false, pauseBad = false, replyBad = false, busy = false;
@@ -286,6 +291,8 @@ function setStatus(text, keep) { const s = $("status"); s.textContent = text; if
 function load(state) {
   S = state;
   cfgOrig = state.config ? cloneCfg(Object.assign({}, DEFAULTS, state.config)) : null;
+  // 項目がないときは、サーバー側の既定(量子化版は40)で合成される。画面にもそれを出す
+  if (cfgOrig && !("numSteps" in state.config)) cfgOrig.numSteps = 40;
   cfg = state.config ? cloneCfg(cfgOrig) : null;
   maxBad = false; $("maxerr").textContent = "";
   pauseBad = false; $("pauseerr").textContent = "";
@@ -311,6 +318,13 @@ function renderCfg() {
   // 範囲外の値でも、触るまでは書き換えない。画面の表示だけ範囲に収める
   $("speed").value = cfg.speed; $("speedv").textContent = Number(cfg.speed).toFixed(2) + " 倍";
   $("volume").value = cfg.volume; $("volumev").textContent = Math.round(Number(cfg.volume) * 100) + " %";
+  // 選択肢にない値(手で書いた 20 など)も選択肢に足して、画面を開いただけでは値を変えない
+  const sel = $("numSteps"), steps = [[10, "10(速い)"], [12, "12(標準)"], [16, "16"], [24, "24"], [40, "40(丁寧)"]];
+  if (!steps.some(([n]) => n === cfg.numSteps)) steps.push([cfg.numSteps, String(cfg.numSteps)]);
+  steps.sort((a, b) => a[0] - b[0]);
+  sel.textContent = "";
+  for (const [n, label] of steps) { const o = document.createElement("option"); o.value = String(n); o.textContent = label; sel.appendChild(o); }
+  sel.value = String(cfg.numSteps);
   $("maxChars").value = cfg.maxChars;
   $("speakPauseMinutes").value = cfg.speakPauseMinutes;
   $("wakeReply").value = cfg.wakeReply;
@@ -519,6 +533,7 @@ buildWake("claude"); buildWake("copilot");
 $("pushToTalkKey").addEventListener("change", (e) => { cfg.pushToTalkKey = e.target.value; refreshSave(); });
 $("speed").addEventListener("input", (e) => { cfg.speed = Math.round(parseFloat(e.target.value) * 100) / 100; $("speedv").textContent = cfg.speed.toFixed(2) + " 倍"; refreshSave(); });
 $("volume").addEventListener("input", (e) => { cfg.volume = Math.round(parseFloat(e.target.value) * 100) / 100; $("volumev").textContent = Math.round(cfg.volume * 100) + " %"; refreshSave(); });
+$("numSteps").addEventListener("change", (e) => { cfg.numSteps = parseInt(e.target.value, 10); refreshSave(); });
 $("maxChars").addEventListener("input", (e) => {
   const n = parseInt(e.target.value, 10);
   const ok = /^\d+$/.test(e.target.value.trim()) && n >= 50 && n <= 3000;
@@ -559,7 +574,7 @@ async function play(text, voice, btn) {
     const d = cfgDiff();
     const body = { text: text.slice(0, S.limits.previewMax), readings: readingsDiff() };
     if (voice) body.voice = voice; else if ("voice" in d) body.voice = d.voice;
-    for (const k of ["speed", "volume"]) if (k in d) body[k] = d[k];
+    for (const k of ["speed", "volume", "numSteps"]) if (k in d) body[k] = d[k];
     const r = await api("/api/preview", body);
     const blob = await r.blob();
     busy = false; syncPlay();   // 合成は終わり。再生の完了は待たない

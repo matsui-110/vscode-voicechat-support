@@ -45,7 +45,7 @@ VOICE_LABELS = {
 }
 # サーバーが [ ] < > を話し方のタグと解釈するため、読みには使わせない
 BAD_READING = re.compile(r"[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]")
-EDITABLE = ("speak", "speakProgress", "voice", "speed", "volume", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord", "wakeReply") + wake.WAKE_KEYS
+EDITABLE = ("speak", "speakProgress", "voice", "speed", "volume", "numSteps", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord", "wakeReply") + wake.WAKE_KEYS
 LISTEN_WAIT = 8       # 声で登録: 話し始めるまで待つ秒数
 LISTEN_STALL = 3      # マイクから音が届かないまま、これだけ待ったら止める
 
@@ -237,6 +237,8 @@ def validate_config_updates(upd, voices):
             ok = isinstance(v, (int, float)) and not isinstance(v, bool) and lo <= v <= hi
             if ok:
                 v = round(float(v), 3)
+        elif k == "numSteps":  # 画面の選択肢は 10〜40。範囲は手で書いた値も通すため広くしてある
+            ok = isinstance(v, int) and not isinstance(v, bool) and 4 <= v <= 60
         elif k == "maxChars":
             ok = isinstance(v, int) and not isinstance(v, bool) and 50 <= v <= 3000
         elif k == "speakPauseMinutes":  # 0 は自動では戻らない
@@ -385,7 +387,7 @@ def preview(body, voices):
     if err:
         raise ApiError(409, err)
     # 画面から来た値(変えたもの)だけを検証して使い、来なかった項目は今の config.json の値を使う
-    sent = {k: body[k] for k in ("voice", "speed", "volume") if k in body}
+    sent = {k: body[k] for k in ("voice", "speed", "volume", "numSteps") if k in body}
     if "voice" in sent and not (isinstance(sent["voice"], str) and sent["voice"] in {x["id"] for x in voices}):
         raise ApiError(400, "その声は voices フォルダにありません")
     upd = validate_config_updates(sent, voices)
