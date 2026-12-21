@@ -6,6 +6,7 @@
 キーを押して話すときも、「コパイロット君、〇〇」で始まっていれば呼びかけを除いて Copilot Chat へ入る。
 """
 import ctypes
+import json
 import os
 import queue
 import re
@@ -99,6 +100,17 @@ def copilot_blocked():
     return not ok
 
 
+def mark_voice(text, target, cfg):
+    """声で送った印を残す。フックが、文字で打った指示と区別するのに使う(speakTyped)。書けなくても入力は続ける。"""
+    try:
+        tmp = HERE / ".voice_sent.json.tmp"
+        tmp.write_text(json.dumps({"text": text, "t": time.time(), "target": target, "autoSend": cfg["autoSend"]},
+                                  ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, HERE / ".voice_sent.json")
+    except OSError as e:
+        log(f"声で送った印を書けませんでした: {e!r}")
+
+
 def submit(text, cfg, target="claude"):
     if not vscode_is_active():
         beep(330)
@@ -109,6 +121,7 @@ def submit(text, cfg, target="claude"):
     vk, wait = FOCUS[target]
     press(0x11, 0x12, 0x10, vk)
     time.sleep(wait)
+    mark_voice(text, target, cfg)
     paste(text)
     if cfg["autoSend"]:
         press(0x0D)

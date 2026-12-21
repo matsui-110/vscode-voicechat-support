@@ -80,6 +80,19 @@ ol.steps { margin: 6px 0; padding-left: 1.6em; font-size: 13px; color: var(--sub
 ol.steps li { margin: 2px 0; }
 .note.info { background: var(--line); border-radius: 4px; padding: 2px 8px; }
 .note.info:empty, .note.hint:empty { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+#tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 14px 0 0; }
+#tabs [role=tab] { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-bottom: 0; border-radius: 8px 8px 0 0; background: var(--bg); color: var(--sub); padding: 8px 14px; margin-bottom: -1px; }
+#tabs [role=tab][aria-selected=true] { background: var(--card); color: var(--text); font-weight: 700; border-top: 3px solid var(--accent); padding-top: 6px; }
+#tabs .mark:empty { display: none; }
+#tabs .mark { font-size: 12px; line-height: 1; min-width: 1.2em; text-align: center; border-radius: 999px; padding: 2px 5px; background: var(--warn-bg); color: var(--warn-text); border: 1px solid currentColor; }
+#tabs .mark.err { background: var(--err-bg); color: var(--err-text); font-weight: 700; }
+[role=tabpanel] { border-top-left-radius: 0; margin-top: 0; }
+@media (max-width: 520px) {
+  #tabs [role=tab] { padding: 8px 10px; }
+  #tabs [role=tab][aria-selected=true] { padding-top: 6px; }
+}
 @media (max-width: 520px) {
   main { padding: 10px 10px 110px; } section { padding: 12px; }
   .row > label.name { min-width: 100%; }
@@ -95,13 +108,39 @@ ol.steps li { margin: 2px 0; }
 <main>
   <h1>音声チャットの設定</h1>
   <div id="banners"></div>
+  <div id="tts" class="banner warn hidden" role="status"></div>
+  <div role="tablist" id="tabs" aria-label="設定の区分">
+    <button type="button" role="tab" id="tab-speak" data-tab="speak" data-label="読み上げ" aria-controls="panel-speak" aria-selected="true" tabindex="0"><span class="tl">読み上げ</span><span class="mark" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="tab-voice" data-tab="voice" data-label="声" aria-controls="panel-voice" aria-selected="false" tabindex="-1"><span class="tl">声</span><span class="mark" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="tab-dict" data-tab="dict" data-label="辞書" aria-controls="panel-dict" aria-selected="false" tabindex="-1"><span class="tl">辞書</span><span class="mark" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="tab-input" data-tab="input" data-label="音声入力" aria-controls="panel-input" aria-selected="false" tabindex="-1"><span class="tl">音声入力</span><span class="mark" aria-hidden="true"></span></button>
+    <button type="button" role="tab" id="tab-wake" data-tab="wake" data-label="呼びかけ" aria-controls="panel-wake" aria-selected="false" tabindex="-1"><span class="tl">呼びかけ</span><span class="mark" aria-hidden="true"></span></button>
+  </div>
 
-  <section aria-labelledby="h-speak">
-    <h2 id="h-speak">読み上げ</h2>
-    <div id="tts" class="banner warn hidden" role="status"></div>
+  <section role="tabpanel" id="panel-speak" aria-labelledby="tab-speak" tabindex="0">
+    <h2 class="sr">読み上げ</h2>
     <div class="row"><label class="name" for="speak">読み上げる</label><input type="checkbox" id="speak"></div>
     <div class="row"><label class="name" for="speakProgress">途中のメッセージも読む</label><input type="checkbox" id="speakProgress"></div>
     <p class="note">作業の途中に書くメッセージも読み上げます。読み上げ中は呼びかけを聞かないので、その分だけ呼びかけが通らない時間が増えます。</p>
+    <div class="row"><label class="name" for="speakTyped">文字で打った指示にも読む</label><input type="checkbox" id="speakTyped"></div>
+    <p class="note">オフにすると、キーボードで打って送った指示への返答は読みません。声で送ったときは読みます。声で送ったかどうかは、貼り付けた文との照合で判断します(自動送信をオフにして文を直したときなどは、外れることがあります)。</p>
+    <div class="row">
+      <label class="name" for="maxChars">長さの目安</label>
+      <input type="number" id="maxChars" class="short" min="50" max="3000" step="50">
+      <span class="note">文字。これを超えた分は省略します。</span>
+      <span id="maxerr" class="note err" role="alert"></span>
+    </div>
+    <div class="row">
+      <label class="name" for="speakPauseMinutes">声で止めたとき</label>
+      <input type="number" id="speakPauseMinutes" class="short" min="0" max="1440" step="5">
+      <span class="note">分たつと自動で戻します。0 なら「読み上げ再開」と言うまで戻しません。</span>
+      <span id="pauseerr" class="note err" role="alert"></span>
+    </div>
+    <p class="note">呼びかけに続けて「読み上げ止めて」と言うと、読み上げを止めます。「読み上げ再開」で戻ります。ここの「読み上げる」の設定は変わりません。</p>
+  </section>
+
+  <section role="tabpanel" id="panel-voice" aria-labelledby="tab-voice" tabindex="0" hidden>
+    <h2 class="sr">声</h2>
     <div class="row"><span class="name">声</span></div>
     <div id="voices" role="radiogroup" aria-label="声"></div>
     <div class="row">
@@ -122,27 +161,14 @@ ol.steps li { margin: 2px 0; }
     <p class="note">少ないほど早く話し始めます。多いほど音が安定しますが、合成に時間がかかります。</p>
     <div class="row"><label class="name" for="ttsHighPerformance">読み上げサーバーを高速モードで動かす</label><input type="checkbox" id="ttsHighPerformance"></div>
     <p class="note">Windows の省電力の仕組み(電力調整)から外して、合成を速くします。ノート PC でバッテリーを長持ちさせたいときは切ってください。保存するとすぐに効きます。</p>
-    <div class="row">
-      <label class="name" for="maxChars">長さの目安</label>
-      <input type="number" id="maxChars" class="short" min="50" max="3000" step="50">
-      <span class="note">文字。これを超えた分は省略します。</span>
-      <span id="maxerr" class="note err" role="alert"></span>
-    </div>
-    <div class="row">
-      <label class="name" for="speakPauseMinutes">声で止めたとき</label>
-      <input type="number" id="speakPauseMinutes" class="short" min="0" max="1440" step="5">
-      <span class="note">分たつと自動で戻します。0 なら「読み上げ再開」と言うまで戻しません。</span>
-      <span id="pauseerr" class="note err" role="alert"></span>
-    </div>
-    <p class="note">呼びかけに続けて「読み上げ止めて」と言うと、読み上げを止めます。「読み上げ再開」で戻ります。ここの「読み上げる」の設定は変わりません。</p>
     <div class="row"><label class="name" for="sample">試聴の文章</label></div>
     <textarea id="sample" maxlength="200">GitHubでプルリクエストを作成しました。確認をお願いします。</textarea>
     <div class="row"><button id="play" type="button">この設定で試聴</button><span id="playmsg" class="note" role="status"></span></div>
     <p class="note">試聴は、保存していない値(声・速さ・音量・辞書)でも試せます。音はこの画面から鳴ります。</p>
   </section>
 
-  <section aria-labelledby="h-dict">
-    <h2 id="h-dict">読み方の辞書</h2>
+  <section role="tabpanel" id="panel-dict" aria-labelledby="tab-dict" tabindex="0" hidden>
+    <h2 class="sr">辞書</h2>
     <p class="note">英字や、漢字の固有名詞(人名・社名・地名など)の読みも登録できます。保存すると、次の返答から使われます。</p>
     <h3>自分用</h3>
     <table class="dict" id="usertable" aria-label="自分用の辞書">
@@ -167,12 +193,16 @@ ol.steps li { margin: 2px 0; }
     </details>
   </section>
 
-  <section aria-labelledby="h-in">
-    <h2 id="h-in">音声入力</h2>
+  <section role="tabpanel" id="panel-input" aria-labelledby="tab-input" tabindex="0" hidden>
+    <h2 class="sr">音声入力</h2>
     <div class="row"><label class="name" for="pushToTalkKey">押して話すキー</label>
       <div class="grow"><select id="pushToTalkKey"></select></div></div>
     <div class="row"><label class="name" for="autoSend">自動送信</label><input type="checkbox" id="autoSend">
       <span class="note">オフにすると、送信前に自分で確認できます。</span></div>
+  </section>
+
+  <section role="tabpanel" id="panel-wake" aria-labelledby="tab-wake" tabindex="0" hidden>
+    <h2 class="sr">呼びかけ</h2>
     <div class="row"><label class="name" for="wakeWord">呼びかけ</label><input type="checkbox" id="wakeWord">
       <span class="note" id="wakeNote">名前で呼びかけて話し始めます。オフにすると、マイクを常時は使いません。</span></div>
     <p class="note" id="wakeTip"></p>
@@ -197,13 +227,13 @@ ol.steps li { margin: 2px 0; }
 <script nonce="__NONCE__">
 "use strict";
 const $ = (id) => document.getElementById(id);
-const CFG_KEYS = ["speak", "speakProgress", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
+const CFG_KEYS = ["speak", "speakProgress", "speakTyped", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "maxChars", "speakPauseMinutes", "pushToTalkKey", "autoSend", "wakeWord",
   "wakeName", "wakeHeard", "claudeWake", "copilotWake", "copilotWakeName", "copilotWakeHeard", "wakeReply"];
 const BAD = /[\[\]<>\uff3b\uff3d\uff1c\uff1e\r\n]/;
 const norm = (k) => k.toLowerCase().replace(/\s+/g, " ");
 
 let token = sessionStorage.getItem("t") || "";
-const m = location.hash.match(/t=([^&]+)/);
+const m = location.hash.match(/(?:^#|&)t=([^&]+)/);
 if (m) { token = decodeURIComponent(m[1]); sessionStorage.setItem("t", token); history.replaceState(null, "", location.pathname); }
 const cid = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2)).slice(0, 40);
 
@@ -212,7 +242,7 @@ let cfgOrig = null, cfg = null;   // 設定(保存済み、いま)
 let userOrig = new Map(), user = new Map();   // 自分用の辞書: 正規化した表記 -> {k, v}
 let defaults = new Map();
 // config.json に項目がないときの表示用(触らない限り保存しない)。読む側が必須にしている項目は、配布の初期値に合わせる
-const DEFAULTS = { speak: true, speakProgress: false, voice: "default", speed: 1.0, volume: 1.0, numSteps: 12, ttsHighPerformance: true, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
+const DEFAULTS = { speak: true, speakProgress: false, speakTyped: true, voice: "default", speed: 1.0, volume: 1.0, numSteps: 12, ttsHighPerformance: true, maxChars: 400, speakPauseMinutes: 30, pushToTalkKey: "right ctrl", autoSend: true, wakeWord: true,
   wakeName: "クロード君", wakeHeard: [], claudeWake: true, copilotWake: true, copilotWakeName: "コパイロット君", copilotWakeHeard: [], wakeReply: "はい、なんでしょう。" };
 const KEY_LABELS = { "right ctrl": "右 Ctrl", "right shift": "右 Shift", "right alt": "右 Alt", "pause": "Pause", "scroll lock": "Scroll Lock", "f13": "F13" };
 let maxBad = false, pauseBad = false, replyBad = false, busy = false;
@@ -285,7 +315,8 @@ function refreshSave() {
   const dirty = isDirty();
   const wbad = wakeBad.claude || wakeBad.copilot;
   $("save").disabled = !dirty || dead || saving || maxBad || pauseBad || replyBad || wbad;
-  if (!saving && !$("status").dataset.keep) $("status").textContent = maxBad ? "長さの目安を直してください" : pauseBad ? "声で止めたときの分数を直してください" : replyBad ? "呼びかけの返事を直してください" : wbad ? "呼びかけの名前を直してください" : dirty ? "未保存の変更があります" : "";
+  if (!saving && !$("status").dataset.keep) $("status").textContent = maxBad ? "「読み上げ」タブの、長さの目安を直してください" : pauseBad ? "「読み上げ」タブの、声で止めたときの分数を直してください" : replyBad ? "「呼びかけ」タブの、呼びかけの返事を直してください" : wbad ? "「呼びかけ」タブの、呼びかけの名前を直してください" : dirty ? "未保存の変更があります(" + tabNames(tabStates().dirty) + ")" : "";
+  updateTabs();
 }
 function setStatus(text, keep) { const s = $("status"); s.textContent = text; if (keep) s.dataset.keep = "1"; else delete s.dataset.keep; }
 
@@ -317,6 +348,7 @@ function renderCfg() {
   if (!cfg) return;
   $("speak").checked = cfg.speak === true;
   $("speakProgress").checked = cfg.speakProgress === true;
+  $("speakTyped").checked = cfg.speakTyped !== false;
   $("ttsHighPerformance").checked = cfg.ttsHighPerformance !== false;
   // 範囲外の値でも、触るまでは書き換えない。画面の表示だけ範囲に収める
   $("speed").value = cfg.speed; $("speedv").textContent = Number(cfg.speed).toFixed(2) + " 倍";
@@ -370,6 +402,7 @@ function syncPlay() {
 // ---------- 設定の入力 ----------
 $("speak").addEventListener("change", (e) => { cfg.speak = e.target.checked; refreshSave(); });
 $("speakProgress").addEventListener("change", (e) => { cfg.speakProgress = e.target.checked; refreshSave(); });
+$("speakTyped").addEventListener("change", (e) => { cfg.speakTyped = e.target.checked; refreshSave(); });
 $("ttsHighPerformance").addEventListener("change", (e) => { cfg.ttsHighPerformance = e.target.checked; refreshSave(); });
 $("autoSend").addEventListener("change", (e) => { cfg.autoSend = e.target.checked; refreshSave(); });
 $("wakeWord").addEventListener("change", (e) => { cfg.wakeWord = e.target.checked; syncWake(); refreshSave(); });
@@ -473,6 +506,7 @@ function syncWake() {
     w.rec.disabled = off || recBusy || wakeBad[tid] || (t.onKey && cfg[t.onKey] !== true);
   }
   $("tryWake").disabled = !cfg || dead || recBusy || Object.values(wakeBad).some(Boolean) || cfg.wakeWord !== true || (cfg.claudeWake !== true && cfg.copilotWake !== true);
+  updateTabs();   // 録音中の印
 }
 function wakeNote() {
   if (!cfg) return;
@@ -701,6 +735,60 @@ async function save() {
 }
 $("save").addEventListener("click", save);
 document.addEventListener("input", () => { if ($("status").dataset.keep && isDirty()) setStatus("", false); refreshSave(); });
+
+// ---------- タブ ----------
+const tabEls = [...document.querySelectorAll('#tabs [role="tab"]')];
+// 設定項目がどのタブにあるか(辞書は readings の差分で別に見る)
+const TAB_OF = { speak: "speak", speakProgress: "speak", speakTyped: "speak", maxChars: "speak", speakPauseMinutes: "speak",
+  voice: "voice", speed: "voice", volume: "voice", numSteps: "voice", ttsHighPerformance: "voice",
+  pushToTalkKey: "input", autoSend: "input",
+  wakeWord: "wake", wakeName: "wake", wakeHeard: "wake", claudeWake: "wake", copilotWake: "wake", copilotWakeName: "wake", copilotWakeHeard: "wake", wakeReply: "wake" };
+function tabStates() {
+  const dirty = new Set(), bad = new Set();
+  for (const k in cfgDiff()) if (TAB_OF[k]) dirty.add(TAB_OF[k]);
+  if (hasReadingsDiff()) dirty.add("dict");
+  if (maxBad || pauseBad) bad.add("speak");
+  if (replyBad || wakeBad.claude || wakeBad.copilot) bad.add("wake");
+  return { dirty, bad };
+}
+function tabNames(set) { return tabEls.filter((t) => set.has(t.dataset.tab)).map((t) => t.dataset.label).join("・"); }
+function updateTabs() {
+  const { dirty, bad } = tabStates();
+  for (const t of tabEls) {
+    const id = t.dataset.tab, mark = t.querySelector(".mark"), parts = [];
+    if (bad.has(id)) parts.push("入力エラー");
+    if (dirty.has(id)) parts.push("未保存");
+    if (id === "wake" && recBusy) parts.push("録音中");
+    mark.textContent = bad.has(id) ? "!" : parts.length ? "\u25cf" : "";
+    mark.classList.toggle("err", bad.has(id));
+    if (parts.length) t.setAttribute("aria-label", t.dataset.label + "(" + parts.join("、") + ")"); else t.removeAttribute("aria-label");
+    t.title = parts.join("、");
+  }
+}
+function selectTab(id, focus) {
+  if (!tabEls.some((t) => t.dataset.tab === id)) id = tabEls[0].dataset.tab;
+  for (const t of tabEls) {
+    const on = t.dataset.tab === id;
+    t.setAttribute("aria-selected", on ? "true" : "false"); t.tabIndex = on ? 0 : -1;
+    $("panel-" + t.dataset.tab).hidden = !on;
+    if (on && focus) t.focus();
+  }
+  try { localStorage.setItem("tab", id); } catch (e) {}
+  history.replaceState(null, "", location.pathname + "#tab=" + id);
+}
+tabEls.forEach((t, i) => {
+  t.addEventListener("click", () => selectTab(t.dataset.tab, false));
+  t.addEventListener("keydown", (e) => {
+    const n = tabEls.length, to = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i + n - 1) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault(); selectTab(tabEls[to].dataset.tab, true);
+  });
+});
+{
+  const hm = location.hash.match(/(?:^#|&)tab=(\w+)/); let saved = null;
+  try { saved = localStorage.getItem("tab"); } catch (e) {}
+  selectTab(hm ? hm[1] : saved, false);
+}
 
 // ---------- 起動、読み上げサーバーの確認 ----------
 async function start() {

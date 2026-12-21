@@ -22,7 +22,7 @@ MANAGER_MUTEX = "vscalude-voice-manager"
 LISTEN_MUTEX = "vscalude-voice-listen"  # listen.py が二重起動を防ぐのに使う名前
 TTS_PORT = 8088
 # 読み上げだけに効く項目。これだけが変わったときは listen.py を再起動しない
-SPEAK_KEYS = {"speak", "speakProgress", "ttsUrl", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "trimTail", "maxChars", "speakPauseMinutes"}
+SPEAK_KEYS = {"speak", "speakProgress", "speakTyped", "ttsUrl", "voice", "speed", "volume", "numSteps", "ttsHighPerformance", "trimTail", "maxChars", "speakPauseMinutes"}
 
 DETACHED_PROCESS = 0x00000008
 CREATE_NEW_PROCESS_GROUP = 0x00000200

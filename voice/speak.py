@@ -1,8 +1,9 @@
 """Claude Code のフックから呼ばれ、返答を Irodori-TTS で読み上げる。
 
 Stop             : 返答を読み上げる(speakProgress が true なら、途中で読んだ分を除く)
-UserPromptSubmit : 読み上げ中なら止める。順番待ちの分も捨てる
+UserPromptSubmit : 読み上げ中なら止める。順番待ちの分も捨てる。声で送ったか文字で送ったかを記録する
 PreToolUse       : speakProgress が true のときだけ、作業の途中に書いたメッセージを読み上げる
+speakTyped が false のとき、文字で送ったターンの Stop と PreToolUse は何も読まない
 """
 import ctypes
 import hashlib
@@ -26,6 +27,9 @@ CURRENT = HERE / ".speaking"  # 最新の読み上げID。書き換わったら�
 QUEUE = HERE / ".speakq"      # 順番待ちの札。1件1ファイルで、名前の順に読む(speakProgress が true のときだけ使う)
 PROGRESS = HERE / ".progress.json"  # セッションごとの、どこまで読んだかの記録
 PROGRESS_LOCK = HERE / ".progress.lock"
+VOICE_MARK = HERE / ".voice_sent.json"  # listen.py が貼り付けの直前に書く、声で送った文の印
+TURNS = HERE / ".turns.json"            # セッションごとの、直近のターンが文字で送られたかの記録
+TURNS_LOCK = HERE / ".turns.lock"
 
 
 # 声の見本には日本語しかなく、モデルは英字の読みが不安定。読みを決められるものはカタカナにして渡す
@@ -597,6 +601,71 @@ def speak_now(text, cfg, sd, ticket):
     stop.set()
 
 
+def norm_prompt(s):
+    return re.sub(r"\s+", " ", s if isinstance(s, str) else "").strip()
+
+
+VOICE_FRESH = 60        # 自動送信のとき、印がこの秒数以内なら声とみなす(文も一致すること)
+VOICE_FRESH_EDIT = 600  # 自動送信しないときは、送る前に直すことがあるので、文が違ってもこの秒数以内なら声とみなす
+TURN_KEEP = 86400
+
+
+def match_voice_mark(prompt, target, now):
+    """送られた文が、listen.py の印と合えば True(印は1回で消す)。TURNS_LOCK を持った状態で呼ぶ。
+    prompt が文字列でないとき(Copilot のイベントに文がない場合)は、時刻だけで判定する。"""
+    try:
+        mark = json.loads(VOICE_MARK.read_text(encoding="utf-8"))
+        age = now - float(mark["t"])
+        if mark.get("target") != target:
+            return False  # 別の入力先の印は触らない
+        if age < -5 or age > VOICE_FRESH_EDIT:
+            VOICE_MARK.unlink(missing_ok=True)  # 古い印は捨てる
+            return False
+        if mark.get("autoSend") is False:
+            ok = True
+        else:
+            ok = age <= VOICE_FRESH and (not isinstance(prompt, str) or norm_prompt(prompt) == norm_prompt(mark.get("text")))
+        if ok:
+            VOICE_MARK.unlink(missing_ok=True)
+        return ok
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
+def event_session(event):
+    return event.get("session_id") or event.get("sessionId") or ""
+
+
+def record_turn(event, sid, target="claude"):
+    """発言の送信を、声か文字かで記録する。設定の値によらず毎回記録する(ターンの途中で設定を変えても効くように)。"""
+    if not sid:
+        return
+    now = time.time()
+    with FileLock(TURNS_LOCK):
+        typed = not match_voice_mark(event.get("prompt"), target, now)
+        try:
+            turns = json.loads(TURNS.read_text(encoding="utf-8"))
+            if not isinstance(turns, dict):
+                turns = {}
+        except (OSError, ValueError):
+            turns = {}
+        turns = {k: v for k, v in turns.items() if isinstance(v, dict) and now - v.get("t", 0) < TURN_KEEP}
+        turns[sid] = {"typed": typed, "t": now}
+        tmp = TURNS.with_name(TURNS.name + ".tmp")
+        tmp.write_text(json.dumps(turns), encoding="utf-8")
+        os.replace(tmp, TURNS)
+
+
+def skip_typed(cfg, sid):
+    """speakTyped が false で、このセッションの今のターンが文字で送られたなら True。記録がない・読めないときは読む。"""
+    if cfg.get("speakTyped") is not False or not sid:
+        return False
+    try:
+        return json.loads(TURNS.read_text(encoding="utf-8"))[sid]["typed"] is True
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def progress_on(cfg):
     return cfg.get("speak") is True and cfg.get("speakProgress") is True
 
@@ -615,8 +684,14 @@ def main():
                 start_turn(event)
         except Exception as e:
             log(f"speak.py エラー(記録の初期化): {e!r}")
+        try:
+            record_turn(event, event.get("session_id") or "")
+        except Exception as e:
+            log(f"speak.py エラー(声か文字かの判定): {e!r}")
         return
     cfg = load_config()
+    if skip_typed(cfg, event.get("session_id") or ""):
+        return
     if name == "PreToolUse":
         if event.get("agent_id") or not progress_on(cfg):  # サブエージェントの呼び出しは読まない
             return

@@ -1,6 +1,7 @@
 {
   "speak": true,
   "speakProgress": false,
+  "speakTyped": true,
   "ttsUrl": "http://127.0.0.1:8088/v1/audio/speech",
   "voice": "default",
   "speed": 1.8,

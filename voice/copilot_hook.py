@@ -107,6 +107,13 @@ def stop_speaking():
     speak.CURRENT.write_text("")
 
 
+def copilot_session(event):
+    """セッションの区別。イベントに ID があればそれ、なければ記録ファイルのパス(セッションごとに別ファイルのはず)。"""
+    import speak
+
+    return speak.event_session(event) or str(event.get("transcript_path") or "")
+
+
 def hook():
     event = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     if not is_vscode(event):
@@ -116,8 +123,20 @@ def hook():
         ensure_manager()
     elif name == "UserPromptSubmit":
         stop_speaking()
+        try:
+            import speak
+            speak.record_turn(event, copilot_session(event), "copilot")
+        except Exception as e:
+            log(f"copilot_hook.py エラー(声か文字かの判定): {e!r}")
         ensure_manager()
     elif name == "Stop":
+        try:
+            from common import load_config
+            import speak
+            if speak.skip_typed(load_config(), copilot_session(event)):
+                return
+        except Exception as e:
+            log(f"copilot_hook.py エラー(声か文字かの判定): {e!r}")
         spawn_detached(child_argv(event["transcript_path"]))
 
 
